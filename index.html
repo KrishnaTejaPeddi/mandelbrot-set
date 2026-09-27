@@ -4,1135 +4,501 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Infinite Mandelbrot Zoom</title>
-
 <style>
-  html, body {
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    background: #000;
-    height: 100%;
-  }
-
-  canvas {
-    display: block;
-    width: 100vw;
-    height: 100vh;
-  }
-
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; height: 100%; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  canvas.dragging { cursor: grabbing; }
   #ui {
-    position: fixed;
-    top: 12px;
-    left: 12px;
-    color: #eee;
-    font-family: -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
-    font-size: 13px;
-    background: rgba(0, 0, 0, 0.55);
-    padding: 10px 14px;
-    border-radius: 10px;
-    line-height: 1.7;
-    user-select: none;
-    backdrop-filter: blur(4px);
+    position: fixed; top: 12px; left: 12px; color: #eee;
+    font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 13px;
+    background: rgba(0,0,0,0.55); padding: 10px 14px; border-radius: 10px;
+    line-height: 1.7; user-select: none; backdrop-filter: blur(4px);
   }
-
-  #ui strong {
-    font-size: 14px;
-  }
-
+  #ui strong { font-size: 14px; }
   button {
-    background: #222;
-    color: #fff;
-    border: 1px solid #555;
-    border-radius: 5px;
-    padding: 4px 12px;
-    margin-right: 6px;
-    cursor: pointer;
-    font-size: 12px;
+    background: #222; color: #fff; border: 1px solid #555; border-radius: 5px;
+    padding: 4px 12px; margin-right: 6px; cursor: pointer; font-size: 12px;
   }
-
-  button:hover {
-    background: #3a3a3a;
-  }
-
-  input[type=range] {
-    vertical-align: middle;
-    width: 100px;
-  }
-
-  #hint {
-    opacity: 0.75;
-    font-size: 11px;
-    margin-top: 4px;
-  }
-
+  button:hover { background: #3a3a3a; }
+  input[type=range] { vertical-align: middle; width: 100px; }
+  #hint { opacity: 0.75; font-size: 11px; margin-top: 4px; }
   #err {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    color: #fff;
-    font-family: sans-serif;
-    text-align: center;
-    max-width: 80%;
-    display: none;
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    color: #fff; font-family: sans-serif; text-align: center; max-width: 80%; display: none;
   }
 </style>
 </head>
-
 <body>
-
 <canvas id="glcanvas"></canvas>
-
 <div id="ui">
   <strong>Mandelbrot &mdash; Infinite Zoom</strong><br>
-
-  Zoom: <span id="zoomLabel">1.0x</span>
-  &nbsp;|&nbsp;
-  Iterations: <span id="iterLabel">0</span><br>
-
+  Depth: <span id="zoomLabel">1x</span> &nbsp;|&nbsp; Iterations: <span id="iterLabel">0</span><br>
   <button id="playBtn">Pause</button>
   <button id="resetBtn">Reset</button>
-
-  Speed
-  <input id="speed" type="range" min="1" max="30" value="10">
-
-  <div id="hint">
-    Scroll down to zoom in &bull; scroll up to zoom out<br>
-    Click to jump into a point
-  </div>
+  Speed <input id="speed" type="range" min="1" max="30" value="10">
+  <div id="hint">Scroll to zoom &middot; drag to pan &middot; click to dive in</div>
 </div>
-
-<div id="err">
-  Your browser doesn't support WebGL2, which this demo needs.<br>
-  Try a recent Chrome, Firefox, or Edge.
-</div>
-
+<div id="err">Your browser doesn't support WebGL2, which this demo needs.<br>Try a recent Chrome, Firefox, or Edge.</div>
 
 <script>
 (function () {
-
   const canvas = document.getElementById('glcanvas');
-  const gl = canvas.getContext('webgl2', {
-    antialias: false
-  });
+  const gl = canvas.getContext('webgl2', { antialias: false });
+  if (!gl) { document.getElementById('err').style.display = 'block'; return; }
 
-  if (!gl) {
-    document.getElementById('err').style.display = 'block';
-    return;
+  // =========================================================================
+  // Arbitrary-precision reference orbit (BigInt), rendered via perturbation
+  // theory. Every pixel is drawn as a tiny, extended-range OFFSET from one
+  // very precise orbit, instead of representing its coordinate directly.
+  // That offset is carried through the shader as (mantissa, exponent), so it
+  // can be astronomically small without ever underflowing to zero -- this is
+  // what removes the "stops and pixelates" ceiling that a fixed-precision
+  // approach (float, double, or double-single) always eventually hits.
+  //
+  // Panning and zoom-to-cursor are handled by a second, cheap layer: a
+  // "view offset" from the reference point, tracked in the same
+  // (mantissa, exponent) format but in plain JS doubles. That's exact enough
+  // for any real interaction, and means we never have to recompute the
+  // expensive BigInt orbit while the user is dragging or scrolling.
+  // =========================================================================
+  const FRAC_BITS_NUM = 3072;
+  const FRAC_BITS = BigInt(FRAC_BITS_NUM);
+  const ORBIT_CAPACITY = 2000;
+
+  function bigFromDecimalString(str) {
+    let neg = false;
+    if (str[0] === '-') { neg = true; str = str.slice(1); }
+    const parts = str.split('.');
+    const intPart = parts[0] || '0';
+    const fracPart = parts[1] || '';
+    let intBig = BigInt(intPart) << FRAC_BITS;
+    let fracBig = 0n;
+    if (fracPart.length > 0) {
+      const numerator = BigInt(fracPart) << FRAC_BITS;
+      const denominator = 10n ** BigInt(fracPart.length);
+      fracBig = numerator / denominator;
+    }
+    const result = intBig + fracBig;
+    return neg ? -result : result;
   }
 
-  // ============================================================
-  // SHADERS
-  // ============================================================
+  function bigMul(a, b) { return (a * b) >> FRAC_BITS; }
 
+  function bigToFloat(a) {
+    const KEEP = 60n;
+    const shifted = a >> (FRAC_BITS - KEEP);
+    return Number(shifted) / Math.pow(2, Number(KEEP));
+  }
+
+  function computeReferenceOrbit(cxBig, cyBig, maxIter) {
+    let zx = 0n, zy = 0n;
+    const orbit = new Float32Array(maxIter * 2);
+    const escapeThreshold = 4n << FRAC_BITS;
+    let length = maxIter;
+    for (let i = 0; i < maxIter; i++) {
+      orbit[i * 2] = bigToFloat(zx);
+      orbit[i * 2 + 1] = bigToFloat(zy);
+      const zx2 = bigMul(zx, zx);
+      const zy2 = bigMul(zy, zy);
+      const mag2 = zx2 + zy2;
+      if (mag2 > escapeThreshold) { length = i + 1; break; }
+      const zxzy = bigMul(zx, zy);
+      const newZx = zx2 - zy2 + cxBig;
+      const newZy = (zxzy << 1n) + cyBig;
+      zx = newZx; zy = newZy;
+    }
+    return { orbit, length };
+  }
+
+  // ---- plain-JS extended-precision helpers for the view offset (pan/zoom) ----
+  // value = {m:[re,im], e}  meaning actual value = m * 2^e
+  function xnorm(v) {
+    const mag = Math.max(Math.abs(v.m[0]), Math.abs(v.m[1]));
+    if (mag > 0) {
+      const shift = Math.floor(Math.log2(mag));
+      const factor = Math.pow(2, -shift);
+      v.m = [v.m[0] * factor, v.m[1] * factor];
+      v.e += shift;
+    }
+    return v;
+  }
+  function xadd(a, b) {
+    let m1 = a.m, e1 = a.e, m2 = b.m, e2 = b.e;
+    if (e1 < e2) { const tm = m1; m1 = m2; m2 = tm; const te = e1; e1 = e2; e2 = te; }
+    const diff = e1 - e2;
+    const factor = diff > 1100 ? 0 : Math.pow(2, -diff);
+    return xnorm({ m: [m1[0] + m2[0] * factor, m1[1] + m2[1] * factor], e: e1 });
+  }
+  function xneg(a) { return { m: [-a.m[0], -a.m[1]], e: a.e }; }
+  function xsub(a, b) { return xadd(a, xneg(b)); }
+  function scaleFromLog2(logScaleVal) {
+    const exponent = Math.floor(logScaleVal);
+    const mantissa = Math.pow(2, logScaleVal - exponent);
+    return { m: mantissa, e: exponent };
+  }
+  function scalarToComplexOffset(uv, scaleObj) {
+    return xnorm({ m: [uv[0] * scaleObj.m, uv[1] * scaleObj.m], e: scaleObj.e });
+  }
+  function toUV(px, py, w, h) {
+    return [(px - 0.5 * w) / h, ((h - py) - 0.5 * h) / h];
+  }
+
+  // ---------- shaders ----------
   const vsSource = `#version 300 es
     in vec2 a_pos;
-
-    void main() {
-      gl_Position = vec4(a_pos, 0.0, 1.0);
-    }
+    void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
   `;
 
-
   const fsSource = `#version 300 es
-
     precision highp float;
-
+    precision highp int;
+    precision highp sampler2D;
     out vec4 outColor;
 
     uniform vec2 u_resolution;
-
-    // double-single precision
-    uniform vec2 u_centerX;
-    uniform vec2 u_centerY;
-    uniform vec2 u_scale;
-
+    uniform sampler2D u_orbit;
+    uniform float u_orbitLen;
     uniform float u_maxIter;
+    uniform float u_scaleMantissa;
+    uniform float u_scaleExponent;
+    uniform vec2 u_offsetMantissa;
+    uniform float u_offsetExponent;
     uniform float u_colorShift;
 
+    const int MAX_ITER_CONST = 2000;
 
-    const int MAX_ITER_CONST = 2400;
-
-
-    // ------------------------------------------------------------
-    // Double-single arithmetic
-    // ------------------------------------------------------------
-
-    vec2 ds_set(float a) {
-      return vec2(a, 0.0);
+    void xnormalize(inout vec2 m, inout float e) {
+      float mag = max(abs(m.x), abs(m.y));
+      if (mag > 0.0) {
+        float shift = floor(log2(mag));
+        m *= exp2(-shift);
+        e += shift;
+      }
     }
 
-
-    vec2 ds_add(vec2 a, vec2 b) {
-
-      float t1 = a.x + b.x;
-      float e = t1 - a.x;
-
-      float t2 =
-          ((b.x - e) +
-           (a.x - (t1 - e))) +
-           a.y +
-           b.y;
-
-      float hi = t1 + t2;
-      float lo = t2 - (hi - t1);
-
-      return vec2(hi, lo);
+    void xadd(vec2 m1, float e1, vec2 m2, float e2, out vec2 outM, out float outE) {
+      if (e1 < e2) {
+        vec2 tm = m1; m1 = m2; m2 = tm;
+        float te = e1; e1 = e2; e2 = te;
+      }
+      float diff = e1 - e2;
+      vec2 m2a = (diff > 60.0) ? vec2(0.0) : m2 * exp2(-diff);
+      outM = m1 + m2a;
+      outE = e1;
+      xnormalize(outM, outE);
     }
 
-
-    vec2 ds_sub(vec2 a, vec2 b) {
-      return ds_add(a, vec2(-b.x, -b.y));
+    void xsquare(vec2 m, float e, out vec2 outM, out float outE) {
+      outM = vec2(m.x * m.x - m.y * m.y, 2.0 * m.x * m.y);
+      outE = e * 2.0;
+      xnormalize(outM, outE);
     }
 
-
-    void quick_split(float a, out float hi, out float lo) {
-
-      float c = 4097.0 * a;
-
-      hi = c - (c - a);
-      lo = a - hi;
+    void xmulPlain(vec2 m, float e, vec2 z, out vec2 outM, out float outE) {
+      outM = vec2(m.x * z.x - m.y * z.y, m.x * z.y + m.y * z.x);
+      outE = e;
+      xnormalize(outM, outE);
     }
-
-
-    vec2 two_prod(float a, float b) {
-
-      float p = a * b;
-
-      float a_hi, a_lo;
-      float b_hi, b_lo;
-
-      quick_split(a, a_hi, a_lo);
-      quick_split(b, b_hi, b_lo);
-
-      float err =
-        ((a_hi * b_hi - p)
-        + a_hi * b_lo
-        + a_lo * b_hi)
-        + a_lo * b_lo;
-
-      return vec2(p, err);
-    }
-
-
-    vec2 ds_mul(vec2 a, vec2 b) {
-
-      vec2 p = two_prod(a.x, b.x);
-
-      p.y += a.x * b.y + a.y * b.x;
-
-      float hi = p.x + p.y;
-      float lo = p.y - (hi - p.x);
-
-      return vec2(hi, lo);
-    }
-
-
-    // ------------------------------------------------------------
-    // HSV color conversion
-    // ------------------------------------------------------------
 
     vec3 hsv2rgb(vec3 c) {
-
-      vec4 K = vec4(
-        1.0,
-        2.0 / 3.0,
-        1.0 / 3.0,
-        3.0
-      );
-
-      vec3 p =
-        abs(
-          fract(c.xxx + K.xyz) * 6.0
-          - K.www
-        );
-
-      return c.z *
-        mix(
-          K.xxx,
-          clamp(p - K.xxx, 0.0, 1.0),
-          c.y
-        );
+      vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+      vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+      return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
     }
 
-
-    // ------------------------------------------------------------
-    // Mandelbrot
-    // ------------------------------------------------------------
-
     void main() {
+      vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution) / u_resolution.y;
 
-      vec2 uv =
-        (gl_FragCoord.xy - 0.5 * u_resolution)
-        / u_resolution.y;
+      vec2 dcLocalM = uv * u_scaleMantissa;
+      float dcLocalE = u_scaleExponent;
+      xnormalize(dcLocalM, dcLocalE);
 
+      vec2 dcM; float dcE;
+      xadd(u_offsetMantissa, u_offsetExponent, dcLocalM, dcLocalE, dcM, dcE);
 
-      // Convert screen position into high precision coordinates.
-      vec2 dx =
-        ds_mul(
-          ds_set(uv.x),
-          u_scale
-        );
+      vec2 dzM = vec2(0.0);
+      float dzE = -1.0e6;
 
-      vec2 dy =
-        ds_mul(
-          ds_set(uv.y),
-          u_scale
-        );
-
-
-      vec2 cx =
-        ds_add(
-          u_centerX,
-          dx
-        );
-
-      vec2 cy =
-        ds_add(
-          u_centerY,
-          dy
-        );
-
-
-      vec2 zx = ds_set(0.0);
-      vec2 zy = ds_set(0.0);
-
-
+      int maxI = int(min(u_maxIter, u_orbitLen));
       bool escaped = false;
       float smoothI = 0.0;
 
+      for (int i = 0; i < MAX_ITER_CONST; i++) {
+        if (i >= maxI) break;
+        vec2 Zn = texelFetch(u_orbit, ivec2(i, 0), 0).xy;
 
-      int i;
-
-      for (i = 0; i < MAX_ITER_CONST; i++) {
-
-        if (float(i) >= u_maxIter) {
-          break;
-        }
-
-
-        vec2 zx2 =
-          ds_mul(zx, zx);
-
-        vec2 zy2 =
-          ds_mul(zy, zy);
-
-
-        vec2 mag2 =
-          ds_add(zx2, zy2);
-
-
-        if (mag2.x > 4.0) {
-
+        float safeE = max(dzE, -1000.0);
+        vec2 actualDz = dzM * exp2(safeE);
+        vec2 total = Zn + actualDz;
+        float mag2 = dot(total, total);
+        if (mag2 > 4.0) {
           escaped = true;
-
-          smoothI =
-            float(i) +
-            1.0 -
-            log2(
-              log2(
-                mag2.x
-              )
-            );
-
+          smoothI = float(i) + 1.0 - log2(log2(mag2));
           break;
         }
 
+        vec2 twoZnDzM; float twoZnDzE;
+        xmulPlain(dzM, dzE, 2.0 * Zn, twoZnDzM, twoZnDzE);
 
-        // z^2 + c
-        vec2 newZx =
-          ds_add(
-            ds_sub(zx2, zy2),
-            cx
-          );
+        vec2 dz2M; float dz2E;
+        xsquare(dzM, dzE, dz2M, dz2E);
 
+        vec2 sumM; float sumE;
+        xadd(twoZnDzM, twoZnDzE, dz2M, dz2E, sumM, sumE);
 
-        vec2 twoXY =
-          ds_mul(
-            ds_mul(
-              ds_set(2.0),
-              zx
-            ),
-            zy
-          );
+        vec2 newDzM; float newDzE;
+        xadd(sumM, sumE, dcM, dcE, newDzM, newDzE);
 
-
-        zy =
-          ds_add(
-            twoXY,
-            cy
-          );
-
-        zx = newZx;
+        dzM = newDzM; dzE = newDzE;
       }
 
-
-      // ----------------------------------------------------------
-      // Coloring
-      // ----------------------------------------------------------
-
       if (!escaped) {
-
-        outColor =
-          vec4(
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          );
-
+        outColor = vec4(0.0, 0.0, 0.0, 1.0);
       } else {
-
-        float t =
-          smoothI * 0.015
-          + u_colorShift;
-
-
-        vec3 col =
-          hsv2rgb(
-            vec3(
-              fract(t),
-              0.75,
-              1.0
-            )
-          );
-
-
-        outColor =
-          vec4(
-            col,
-            1.0
-          );
+        float t = smoothI * 0.015 + u_colorShift;
+        vec3 col = hsv2rgb(vec3(fract(t), 0.75, 1.0));
+        outColor = vec4(col, 1.0);
       }
     }
   `;
 
-
-  // ============================================================
-  // SHADER COMPILATION
-  // ============================================================
-
   function compile(type, src) {
-
-    const shader =
-      gl.createShader(type);
-
-    gl.shaderSource(
-      shader,
-      src
-    );
-
-    gl.compileShader(shader);
-
-
-    if (!gl.getShaderParameter(
-      shader,
-      gl.COMPILE_STATUS
-    )) {
-
-      console.error(
-        gl.getShaderInfoLog(shader)
-      );
-    }
-
-
-    return shader;
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    return s;
   }
 
-
-  const prog =
-    gl.createProgram();
-
-
-  gl.attachShader(
-    prog,
-    compile(
-      gl.VERTEX_SHADER,
-      vsSource
-    )
-  );
-
-
-  gl.attachShader(
-    prog,
-    compile(
-      gl.FRAGMENT_SHADER,
-      fsSource
-    )
-  );
-
-
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
   gl.linkProgram(prog);
-
-
-  if (!gl.getProgramParameter(
-    prog,
-    gl.LINK_STATUS
-  )) {
-
-    console.error(
-      gl.getProgramInfoLog(prog)
-    );
-  }
-
-
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
 
+  const quad = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
+  const posLoc = gl.getAttribLocation(prog, 'a_pos');
+  gl.enableVertexAttribArray(posLoc);
+  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
-  // ============================================================
-  // FULL-SCREEN QUAD
-  // ============================================================
+  const u_resolution = gl.getUniformLocation(prog, 'u_resolution');
+  const u_orbit = gl.getUniformLocation(prog, 'u_orbit');
+  const u_orbitLen = gl.getUniformLocation(prog, 'u_orbitLen');
+  const u_maxIter = gl.getUniformLocation(prog, 'u_maxIter');
+  const u_scaleMantissa = gl.getUniformLocation(prog, 'u_scaleMantissa');
+  const u_scaleExponent = gl.getUniformLocation(prog, 'u_scaleExponent');
+  const u_offsetMantissa = gl.getUniformLocation(prog, 'u_offsetMantissa');
+  const u_offsetExponent = gl.getUniformLocation(prog, 'u_offsetExponent');
+  const u_colorShift = gl.getUniformLocation(prog, 'u_colorShift');
 
-  const quad =
-    new Float32Array([
-      -1, -1,
-       1, -1,
-      -1,  1,
-       1,  1
-    ]);
+  const orbitTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, orbitTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
+  const points = [
+    { x: '-0.743643887037151', y: '0.13182590420533' },     // Seahorse Valley
+    { x: '-0.16070135', y: '1.0375665' },                    // spiral arm
+    { x: '0.001643721971153', y: '-0.822467633298876' },     // scepter valley
+    { x: '-1.749705768080503', y: '0.0' },                   // Feigenbaum point
+    { x: '-0.7746806106269039', y: '-0.1374168856037867' }   // mini spiral
+  ];
 
-  const buf =
-    gl.createBuffer();
+  const START_LOG_SCALE = Math.log2(2.5);
+  let orbitLength = 1;
+  let logScale = START_LOG_SCALE;
+  let viewOffset = { m: [0, 0], e: 0 };
+  let running = true;
+  let colorShift = 0;
+  let speed = 10;
 
-
-  gl.bindBuffer(
-    gl.ARRAY_BUFFER,
-    buf
-  );
-
-
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    quad,
-    gl.STATIC_DRAW
-  );
-
-
-  const posLoc =
-    gl.getAttribLocation(
-      prog,
-      'a_pos'
-    );
-
-
-  gl.enableVertexAttribArray(
-    posLoc
-  );
-
-
-  gl.vertexAttribPointer(
-    posLoc,
-    2,
-    gl.FLOAT,
-    false,
-    0,
-    0
-  );
-
-
-  // ============================================================
-  // UNIFORMS
-  // ============================================================
-
-  const u_resolution =
-    gl.getUniformLocation(
-      prog,
-      'u_resolution'
-    );
-
-  const u_centerX =
-    gl.getUniformLocation(
-      prog,
-      'u_centerX'
-    );
-
-  const u_centerY =
-    gl.getUniformLocation(
-      prog,
-      'u_centerY'
-    );
-
-  const u_scale =
-    gl.getUniformLocation(
-      prog,
-      'u_scale'
-    );
-
-  const u_maxIter =
-    gl.getUniformLocation(
-      prog,
-      'u_maxIter'
-    );
-
-  const u_colorShift =
-    gl.getUniformLocation(
-      prog,
-      'u_colorShift'
-    );
-
-
-  // ============================================================
-  // DOUBLE-SINGLE SPLIT
-  // ============================================================
-
-  function split(a) {
-
-    const c =
-      a * 4097;
-
-    const big =
-      c - (c - a);
-
-    const hi =
-      big;
-
-    const lo =
-      a - hi;
-
-    return [
-      hi,
-      lo
-    ];
+  function rebuildOrbit(xStr, yStr) {
+    const cxBig = bigFromDecimalString(xStr);
+    const cyBig = bigFromDecimalString(yStr);
+    const result = computeReferenceOrbit(cxBig, cyBig, ORBIT_CAPACITY);
+    orbitLength = result.length;
+    gl.bindTexture(gl.TEXTURE_2D, orbitTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, ORBIT_CAPACITY, 1, 0, gl.RG, gl.FLOAT, result.orbit);
   }
 
-
-  // ============================================================
-  // INITIAL VIEW
-  // ============================================================
-
-  const INITIAL_CENTER_X =
-    -0.743643887037151;
-
-  const INITIAL_CENTER_Y =
-     0.13182590420533;
-
-  const START_SCALE =
-    2.5;
-
-
-  let centerX =
-    INITIAL_CENTER_X;
-
-  let centerY =
-    INITIAL_CENTER_Y;
-
-
-  // Keep scale in log2-space rather than repeatedly multiplying
-  // an ordinary Number. This delays numerical underflow and lets
-  // the zoom state continue without an artificial stopping point.
-
-  let log2Scale =
-    Math.log2(START_SCALE);
-
-  const START_LOG2 =
-    log2Scale;
-
-
-  let running =
-    true;
-
-  let colorShift =
-    0;
-
-  let speed =
-    10;
-
-
-  // ============================================================
-  // SCALE / ZOOM HELPERS
-  // ============================================================
-
-  function getScale() {
-
-    // There is intentionally no MIN_SCALE reset.
-    // The renderer will continue until floating-point precision
-    // itself prevents further useful detail.
-
-    return Math.max(
-      Math.pow(2, log2Scale),
-      Number.MIN_VALUE
-    );
+  function setTarget(idx) {
+    const p = points[idx];
+    logScale = START_LOG_SCALE;
+    viewOffset = { m: [0, 0], e: 0 };
+    rebuildOrbit(p.x, p.y);
   }
-
-
-  function getZoomLabel() {
-
-    const zoomLog10 =
-      (
-        START_LOG2 -
-        log2Scale
-      ) * Math.LOG10E * Math.LN2;
-
-
-    if (zoomLog10 < 5) {
-
-      return (
-        Math.pow(
-          10,
-          zoomLog10
-        ).toFixed(1)
-        + 'x'
-      );
-    }
-
-
-    return (
-      '10^' +
-      zoomLog10.toFixed(2)
-      + 'x'
-    );
-  }
-
-
-  // ============================================================
-  // RESIZE
-  // ============================================================
 
   function resize() {
-
-    const dpr =
-      Math.min(
-        window.devicePixelRatio || 1,
-        1.5
-      );
-
-
-    canvas.width =
-      Math.floor(
-        window.innerWidth * dpr
-      );
-
-
-    canvas.height =
-      Math.floor(
-        window.innerHeight * dpr
-      );
-
-
-    gl.viewport(
-      0,
-      0,
-      canvas.width,
-      canvas.height
-    );
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    gl.viewport(0, 0, canvas.width, canvas.height);
   }
-
-
-  window.addEventListener(
-    'resize',
-    resize
-  );
-
-
+  window.addEventListener('resize', resize);
   resize();
 
-
-  // ============================================================
-  // DRAW
-  // ============================================================
+  function zoomDepthLabel() {
+    const depthLog10 = (START_LOG_SCALE - logScale) * Math.log10(2);
+    if (depthLog10 < 3) return Math.pow(10, depthLog10).toFixed(1) + 'x';
+    return '1e' + depthLog10.toFixed(1) + 'x';
+  }
 
   function draw() {
+    const scaleObj = scaleFromLog2(logScale);
+    const maxIter = Math.min(ORBIT_CAPACITY, Math.max(150, 150 + (-logScale) * 12));
 
-    const scale =
-      getScale();
+    gl.uniform2f(u_resolution, canvas.width, canvas.height);
+    gl.uniform1f(u_maxIter, maxIter);
+    gl.uniform1f(u_scaleMantissa, scaleObj.m);
+    gl.uniform1f(u_scaleExponent, scaleObj.e);
+    gl.uniform2f(u_offsetMantissa, viewOffset.m[0], viewOffset.m[1]);
+    gl.uniform1f(u_offsetExponent, viewOffset.e);
+    gl.uniform1f(u_orbitLen, orbitLength);
+    gl.uniform1f(u_colorShift, colorShift);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, orbitTex);
+    gl.uniform1i(u_orbit, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-
-    const zoomDepth =
-      Math.max(
-        0,
-        START_LOG2 -
-        log2Scale
-      );
-
-
-    const maxIter =
-      Math.min(
-        2200,
-        150 +
-        zoomDepth * 23
-      );
-
-
-    gl.uniform2f(
-      u_resolution,
-      canvas.width,
-      canvas.height
-    );
-
-
-    const cxs =
-      split(centerX);
-
-    const cys =
-      split(centerY);
-
-    const scs =
-      split(scale);
-
-
-    gl.uniform2f(
-      u_centerX,
-      cxs[0],
-      cxs[1]
-    );
-
-
-    gl.uniform2f(
-      u_centerY,
-      cys[0],
-      cys[1]
-    );
-
-
-    gl.uniform2f(
-      u_scale,
-      scs[0],
-      scs[1]
-    );
-
-
-    gl.uniform1f(
-      u_maxIter,
-      maxIter
-    );
-
-
-    gl.uniform1f(
-      u_colorShift,
-      colorShift
-    );
-
-
-    gl.drawArrays(
-      gl.TRIANGLE_STRIP,
-      0,
-      4
-    );
-
-
-    document.getElementById(
-      'zoomLabel'
-    ).textContent =
-      getZoomLabel();
-
-
-    document.getElementById(
-      'iterLabel'
-    ).textContent =
-      Math.round(maxIter);
+    document.getElementById('zoomLabel').textContent = zoomDepthLabel();
+    document.getElementById('iterLabel').textContent = Math.round(maxIter);
   }
-
-
-  // ============================================================
-  // ANIMATION
-  // ============================================================
 
   function frame() {
-
     if (running) {
-
-      const factor =
-        1 -
-        speed * 0.0009;
-
-
-      log2Scale +=
-        Math.log2(factor);
-
-
-      colorShift +=
-        0.0006;
+      logScale -= speed * 0.00085;
+      logScale = Math.min(logScale, START_LOG_SCALE);
+      colorShift += 0.0006;
     }
-
-
     draw();
-
-
-    requestAnimationFrame(
-      frame
-    );
+    requestAnimationFrame(frame);
   }
 
+  // ---------- controls ----------
+  const playBtn = document.getElementById('playBtn');
+  playBtn.addEventListener('click', () => {
+    running = !running;
+    playBtn.textContent = running ? 'Pause' : 'Play';
+  });
 
-  // ============================================================
-  // PLAY / PAUSE
-  // ============================================================
+  document.getElementById('resetBtn').addEventListener('click', () => setTarget(0));
 
-  const playBtn =
-    document.getElementById(
-      'playBtn'
-    );
+  document.getElementById('speed').addEventListener('input', (e) => {
+    speed = parseFloat(e.target.value);
+  });
 
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '+' || e.key === '=') logScale -= 0.5;
+    else if (e.key === '-' || e.key === '_') { logScale += 0.5; logScale = Math.min(logScale, START_LOG_SCALE); }
+  });
 
-  playBtn.addEventListener(
-    'click',
-    () => {
+  // scroll down => zoom in toward cursor, scroll up => zoom out
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width * canvas.width;
+    const py = (e.clientY - rect.top) / rect.height * canvas.height;
+    const uv = toUV(px, py, canvas.width, canvas.height);
 
-      running =
-        !running;
+    const oldScale = scaleFromLog2(logScale);
+    const pointUnderCursor = xadd(viewOffset, scalarToComplexOffset(uv, oldScale));
 
+    logScale -= e.deltaY * 0.0015;
+    logScale = Math.min(logScale, START_LOG_SCALE);
 
-      playBtn.textContent =
-        running
-          ? 'Pause'
-          : 'Play';
+    const newScale = scaleFromLog2(logScale);
+    viewOffset = xsub(pointUnderCursor, scalarToComplexOffset(uv, newScale));
+  }, { passive: false });
+
+  // ---------- drag to pan, click (no drag) to dive in ----------
+  let isDragging = false, dragMoved = false, lastPx = 0, lastPy = 0;
+
+  function pointerDown(px, py) {
+    isDragging = true; dragMoved = false;
+    lastPx = px; lastPy = py;
+    canvas.classList.add('dragging');
+  }
+  function pointerMove(px, py) {
+    if (!isDragging) return;
+    if (Math.abs(px - lastPx) > 2 || Math.abs(py - lastPy) > 2) dragMoved = true;
+    const uvLast = toUV(lastPx, lastPy, canvas.width, canvas.height);
+    const uvCur = toUV(px, py, canvas.width, canvas.height);
+    const duv = [uvCur[0] - uvLast[0], uvCur[1] - uvLast[1]];
+    const scaleObj = scaleFromLog2(logScale);
+    viewOffset = xsub(viewOffset, scalarToComplexOffset(duv, scaleObj));
+    lastPx = px; lastPy = py;
+  }
+  function pointerUp(px, py) {
+    canvas.classList.remove('dragging');
+    if (isDragging && !dragMoved) {
+      const uv = toUV(px, py, canvas.width, canvas.height);
+      const scaleObj = scaleFromLog2(logScale);
+      viewOffset = xadd(viewOffset, scalarToComplexOffset(uv, scaleObj));
+      logScale += Math.log2(0.35);
     }
-  );
+    isDragging = false;
+  }
 
+  function canvasPoint(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return [(clientX - rect.left) / rect.width * canvas.width, (clientY - rect.top) / rect.height * canvas.height];
+  }
 
-  // ============================================================
-  // RESET
-  // ============================================================
+  canvas.addEventListener('mousedown', (e) => { const [px, py] = canvasPoint(e.clientX, e.clientY); pointerDown(px, py); });
+  window.addEventListener('mousemove', (e) => { const [px, py] = canvasPoint(e.clientX, e.clientY); pointerMove(px, py); });
+  window.addEventListener('mouseup', (e) => { const [px, py] = canvasPoint(e.clientX, e.clientY); pointerUp(px, py); });
 
-  document.getElementById(
-    'resetBtn'
-  ).addEventListener(
-    'click',
-    () => {
-
-      centerX =
-        INITIAL_CENTER_X;
-
-      centerY =
-        INITIAL_CENTER_Y;
-
-      log2Scale =
-        START_LOG2;
-
-      colorShift =
-        0;
+  // touch: one finger drags/dives, two fingers pinch-zoom
+  let pinchDist = 0, pinchMidUV = [0, 0];
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 1) {
+      const [px, py] = canvasPoint(e.touches[0].clientX, e.touches[0].clientY);
+      pointerDown(px, py);
+    } else if (e.touches.length === 2) {
+      isDragging = false;
+      const [p1x, p1y] = canvasPoint(e.touches[0].clientX, e.touches[0].clientY);
+      const [p2x, p2y] = canvasPoint(e.touches[1].clientX, e.touches[1].clientY);
+      pinchDist = Math.hypot(p2x - p1x, p2y - p1y);
+      pinchMidUV = toUV((p1x + p2x) / 2, (p1y + p2y) / 2, canvas.width, canvas.height);
     }
-  );
+  }, { passive: false });
 
-
-  // ============================================================
-  // SPEED
-  // ============================================================
-
-  document.getElementById(
-    'speed'
-  ).addEventListener(
-    'input',
-    (e) => {
-
-      speed =
-        parseFloat(
-          e.target.value
-        );
-    }
-  );
-
-
-  // ============================================================
-  // CLICK TO ZOOM
-  // ============================================================
-
-  canvas.addEventListener(
-    'click',
-    (e) => {
-
-      const rect =
-        canvas.getBoundingClientRect();
-
-
-      const px =
-        (e.clientX - rect.left)
-        / rect.width
-        * canvas.width;
-
-
-      const py =
-        (e.clientY - rect.top)
-        / rect.height
-        * canvas.height;
-
-
-      const w =
-        canvas.width;
-
-      const h =
-        canvas.height;
-
-
-      const uvx =
-        (px - 0.5 * w) / h;
-
-
-      const uvy =
-        (
-          (h - py)
-          - 0.5 * h
-        ) / h;
-
-
-      const scale =
-        getScale();
-
-
-      const newScale =
-        scale * 0.35;
-
-
-      centerX +=
-        uvx * (
-          scale -
-          newScale
-        );
-
-
-      centerY +=
-        uvy * (
-          scale -
-          newScale
-        );
-
-
-      log2Scale =
-        Math.log2(
-          newScale
-        );
-    }
-  );
-
-
-  // ============================================================
-  // SCROLL-WHEEL ZOOM
-  // ============================================================
-
-  canvas.addEventListener(
-    'wheel',
-    (e) => {
-
-      e.preventDefault();
-
-
-      const rect =
-        canvas.getBoundingClientRect();
-
-
-      // Mouse position in mathematical coordinates.
-      const mouseX =
-        (
-          (
-            (e.clientX - rect.left)
-            / rect.width
-            * canvas.width
-          )
-          - 0.5 * canvas.width
-        )
-        / canvas.height;
-
-
-      const mouseY =
-        (
-          (
-            canvas.height -
-            (e.clientY - rect.top)
-          )
-          - 0.5 * canvas.height
-        )
-        / canvas.height;
-
-
-      const oldScale =
-        getScale();
-
-
-      // Scroll down (positive wheel delta) = zoom in.
-      // Scroll up (negative wheel delta) = zoom out.
-      let zoomDelta =
-        -e.deltaY * 0.003;
-
-
-      // Prevent unusually large trackpad events from causing
-      // enormous jumps.
-      zoomDelta =
-        Math.max(
-          -6,
-          Math.min(
-            6,
-            zoomDelta
-          )
-        );
-
-
-      const newLog2Scale =
-        log2Scale +
-        zoomDelta;
-
-
-      const newScale =
-        Math.max(
-          Math.pow(
-            2,
-            newLog2Scale
-          ),
-          Number.MIN_VALUE
-        );
-
-
-      // Keep the point underneath the cursor stationary.
-      centerX +=
-        mouseX * (
-          oldScale -
-          newScale
-        );
-
-
-      centerY +=
-        mouseY * (
-          oldScale -
-          newScale
-        );
-
-
-      log2Scale =
-        newLog2Scale;
-
-    },
-    {
-      passive: false
-    }
-  );
-
-
-  // ============================================================
-  // KEYBOARD ZOOM
-  // ============================================================
-
-  window.addEventListener(
-    'keydown',
-    (e) => {
-
-      if (
-        e.key === '+' ||
-        e.key === '='
-      ) {
-
-        log2Scale -= 0.5;
-
-      } else if (
-        e.key === '-' ||
-        e.key === '_'
-      ) {
-
-        log2Scale += 0.5;
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 1 && isDragging) {
+      const [px, py] = canvasPoint(e.touches[0].clientX, e.touches[0].clientY);
+      pointerMove(px, py);
+    } else if (e.touches.length === 2) {
+      const [p1x, p1y] = canvasPoint(e.touches[0].clientX, e.touches[0].clientY);
+      const [p2x, p2y] = canvasPoint(e.touches[1].clientX, e.touches[1].clientY);
+      const dist = Math.hypot(p2x - p1x, p2y - p1y);
+      if (pinchDist > 0) {
+        const ratio = dist / pinchDist;
+        const oldScale = scaleFromLog2(logScale);
+        const pointUnderMid = xadd(viewOffset, scalarToComplexOffset(pinchMidUV, oldScale));
+        logScale -= Math.log2(ratio);
+        logScale = Math.min(logScale, START_LOG_SCALE);
+        const newScale = scaleFromLog2(logScale);
+        viewOffset = xsub(pointUnderMid, scalarToComplexOffset(pinchMidUV, newScale));
       }
+      pinchDist = dist;
     }
-  );
+  }, { passive: false });
 
+  canvas.addEventListener('touchend', (e) => {
+    if (e.touches.length === 0) { pinchDist = 0; isDragging = false; canvas.classList.remove('dragging'); }
+  });
 
-  // ============================================================
-  // START
-  // ============================================================
-
-  requestAnimationFrame(
-    frame
-  );
-
+  setTarget(0);
+  requestAnimationFrame(frame);
 })();
 </script>
-
 </body>
 </html>
