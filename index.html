@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infinite Mandelbrot Zoom</title>
+
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #000;
+    height: 100%;
+  }
+
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  #ui {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    color: #eee;
+    font-family: -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    background: rgba(0, 0, 0, 0.55);
+    padding: 10px 14px;
+    border-radius: 10px;
+    line-height: 1.7;
+    user-select: none;
+    backdrop-filter: blur(4px);
+  }
+
+  #ui strong {
+    font-size: 14px;
+  }
+
+  button {
+    background: #222;
+    color: #fff;
+    border: 1px solid #555;
+    border-radius: 5px;
+    padding: 4px 12px;
+    margin-right: 6px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+
+  button:hover {
+    background: #3a3a3a;
+  }
+
+  input[type=range] {
+    vertical-align: middle;
+    width: 100px;
+  }
+
+  #hint {
+    opacity: 0.75;
+    font-size: 11px;
+    margin-top: 4px;
+  }
+
+  #err {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff;
+    font-family: sans-serif;
+    text-align: center;
+    max-width: 80%;
+    display: none;
+  }
+</style>
+</head>
+
+<body>
+
+<canvas id="glcanvas"></canvas>
+
+<div id="ui">
+  <strong>Mandelbrot &mdash; Infinite Zoom</strong><br>
+
+  Zoom: <span id="zoomLabel">1.0x</span>
+  &nbsp;|&nbsp;
+  Iterations: <span id="iterLabel">0</span><br>
+
+  <button id="playBtn">Pause</button>
+  <button id="resetBtn">Reset</button>
+
+  Speed
+  <input id="speed" type="range" min="1" max="30" value="10">
+
+  <div id="hint">
+    Scroll down to zoom in &bull; scroll up to zoom out<br>
+    Click to jump into a point
+  </div>
+</div>
+
+<div id="err">
+  Your browser doesn't support WebGL2, which this demo needs.<br>
+  Try a recent Chrome, Firefox, or Edge.
+</div>
+
+
+<script>
+(function () {
+
+  const canvas = document.getElementById('glcanvas');
+  const gl = canvas.getContext('webgl2', {
+    antialias: false
+  });
+
+  if (!gl) {
+    document.getElementById('err').style.display = 'block';
+    return;
+  }
+
+  // ============================================================
+  // SHADERS
+  // ============================================================
+
+  const vsSource = `#version 300 es
+    in vec2 a_pos;
+
+    void main() {
+      gl_Position = vec4(a_pos, 0.0, 1.0);
+    }
+  `;
+
+
+  const fsSource = `#version 300 es
+
+    precision highp float;
+
+    out vec4 outColor;
+
+    uniform vec2 u_resolution;
+
+    // double-single precision
+    uniform vec2 u_centerX;
+    uniform vec2 u_centerY;
+    uniform vec2 u_scale;
+
+    uniform float u_maxIter;
+    uniform float u_colorShift;
+
+
+    const int MAX_ITER_CONST = 2400;
+
+
+    // ------------------------------------------------------------
+    // Double-single arithmetic
+    // ------------------------------------------------------------
+
+    vec2 ds_set(float a) {
+      return vec2(a, 0.0);
+    }
+
+
+    vec2 ds_add(vec2 a, vec2 b) {
+
+      float t1 = a.x + b.x;
+      float e = t1 - a.x;
+
+      float t2 =
+          ((b.x - e) +
+           (a.x - (t1 - e))) +
+           a.y +
+           b.y;
+
+      float hi = t1 + t2;
+      float lo = t2 - (hi - t1);
+
+      return vec2(hi, lo);
+    }
+
+
+    vec2 ds_sub(vec2 a, vec2 b) {
+      return ds_add(a, vec2(-b.x, -b.y));
+    }
+
+
+    void quick_split(float a, out float hi, out float lo) {
+
+      float c = 4097.0 * a;
+
+      hi = c - (c - a);
+      lo = a - hi;
+    }
+
+
+    vec2 two_prod(float a, float b) {
+
+      float p = a * b;
+
+      float a_hi, a_lo;
+      float b_hi, b_lo;
+
+      quick_split(a, a_hi, a_lo);
+      quick_split(b, b_hi, b_lo);
+
+      float err =
+        ((a_hi * b_hi - p)
+        + a_hi * b_lo
+        + a_lo * b_hi)
+        + a_lo * b_lo;
+
+      return vec2(p, err);
+    }
+
+
+    vec2 ds_mul(vec2 a, vec2 b) {
+
+      vec2 p = two_prod(a.x, b.x);
+
+      p.y += a.x * b.y + a.y * b.x;
+
+      float hi = p.x + p.y;
+      float lo = p.y - (hi - p.x);
+
+      return vec2(hi, lo);
+    }
+
+
+    // ------------------------------------------------------------
+    // HSV color conversion
+    // ------------------------------------------------------------
+
+    vec3 hsv2rgb(vec3 c) {
+
+      vec4 K = vec4(
+        1.0,
+        2.0 / 3.0,
+        1.0 / 3.0,
+        3.0
+      );
+
+      vec3 p =
+        abs(
+          fract(c.xxx + K.xyz) * 6.0
+          - K.www
+        );
+
+      return c.z *
+        mix(
+          K.xxx,
+          clamp(p - K.xxx, 0.0, 1.0),
+          c.y
+        );
+    }
+
+
+    // ------------------------------------------------------------
+    // Mandelbrot
+    // ------------------------------------------------------------
+
+    void main() {
+
+      vec2 uv =
+        (gl_FragCoord.xy - 0.5 * u_resolution)
+        / u_resolution.y;
+
+
+      // Convert screen position into high precision coordinates.
+      vec2 dx =
+        ds_mul(
+          ds_set(uv.x),
+          u_scale
+        );
+
+      vec2 dy =
+        ds_mul(
+          ds_set(uv.y),
+          u_scale
+        );
+
+
+      vec2 cx =
+        ds_add(
+          u_centerX,
+          dx
+        );
+
+      vec2 cy =
+        ds_add(
+          u_centerY,
+          dy
+        );
+
+
+      vec2 zx = ds_set(0.0);
+      vec2 zy = ds_set(0.0);
+
+
+      bool escaped = false;
+      float smoothI = 0.0;
+
+
+      int i;
+
+      for (i = 0; i < MAX_ITER_CONST; i++) {
+
+        if (float(i) >= u_maxIter) {
+          break;
+        }
+
+
+        vec2 zx2 =
+          ds_mul(zx, zx);
+
+        vec2 zy2 =
+          ds_mul(zy, zy);
+
+
+        vec2 mag2 =
+          ds_add(zx2, zy2);
+
+
+        if (mag2.x > 4.0) {
+
+          escaped = true;
+
+          smoothI =
+            float(i) +
+            1.0 -
+            log2(
+              log2(
+                mag2.x
+              )
+            );
+
+          break;
+        }
+
+
+        // z^2 + c
+        vec2 newZx =
+          ds_add(
+            ds_sub(zx2, zy2),
+            cx
+          );
+
+
+        vec2 twoXY =
+          ds_mul(
+            ds_mul(
+              ds_set(2.0),
+              zx
+            ),
+            zy
+          );
+
+
+        zy =
+          ds_add(
+            twoXY,
+            cy
+          );
+
+        zx = newZx;
+      }
+
+
+      // ----------------------------------------------------------
+      // Coloring
+      // ----------------------------------------------------------
+
+      if (!escaped) {
+
+        outColor =
+          vec4(
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          );
+
+      } else {
+
+        float t =
+          smoothI * 0.015
+          + u_colorShift;
+
+
+        vec3 col =
+          hsv2rgb(
+            vec3(
+              fract(t),
+              0.75,
+              1.0
+            )
+          );
+
+
+        outColor =
+          vec4(
+            col,
+            1.0
+          );
+      }
+    }
+  `;
+
+
+  // ============================================================
+  // SHADER COMPILATION
+  // ============================================================
+
+  function compile(type, src) {
+
+    const shader =
+      gl.createShader(type);
+
+    gl.shaderSource(
+      shader,
+      src
+    );
+
+    gl.compileShader(shader);
+
+
+    if (!gl.getShaderParameter(
+      shader,
+      gl.COMPILE_STATUS
+    )) {
+
+      console.error(
+        gl.getShaderInfoLog(shader)
+      );
+    }
+
+
+    return shader;
+  }
+
+
+  const prog =
+    gl.createProgram();
+
+
+  gl.attachShader(
+    prog,
+    compile(
+      gl.VERTEX_SHADER,
+      vsSource
+    )
+  );
+
+
+  gl.attachShader(
+    prog,
+    compile(
+      gl.FRAGMENT_SHADER,
+      fsSource
+    )
+  );
+
+
+  gl.linkProgram(prog);
+
+
+  if (!gl.getProgramParameter(
+    prog,
+    gl.LINK_STATUS
+  )) {
+
+    console.error(
+      gl.getProgramInfoLog(prog)
+    );
+  }
+
+
+  gl.useProgram(prog);
+
+
+  // ============================================================
+  // FULL-SCREEN QUAD
+  // ============================================================
+
+  const quad =
+    new Float32Array([
+      -1, -1,
+       1, -1,
+      -1,  1,
+       1,  1
+    ]);
+
+
+  const buf =
+    gl.createBuffer();
+
+
+  gl.bindBuffer(
+    gl.ARRAY_BUFFER,
+    buf
+  );
+
+
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    quad,
+    gl.STATIC_DRAW
+  );
+
+
+  const posLoc =
+    gl.getAttribLocation(
+      prog,
+      'a_pos'
+    );
+
+
+  gl.enableVertexAttribArray(
+    posLoc
+  );
+
+
+  gl.vertexAttribPointer(
+    posLoc,
+    2,
+    gl.FLOAT,
+    false,
+    0,
+    0
+  );
+
+
+  // ============================================================
+  // UNIFORMS
+  // ============================================================
+
+  const u_resolution =
+    gl.getUniformLocation(
+      prog,
+      'u_resolution'
+    );
+
+  const u_centerX =
+    gl.getUniformLocation(
+      prog,
+      'u_centerX'
+    );
+
+  const u_centerY =
+    gl.getUniformLocation(
+      prog,
+      'u_centerY'
+    );
+
+  const u_scale =
+    gl.getUniformLocation(
+      prog,
+      'u_scale'
+    );
+
+  const u_maxIter =
+    gl.getUniformLocation(
+      prog,
+      'u_maxIter'
+    );
+
+  const u_colorShift =
+    gl.getUniformLocation(
+      prog,
+      'u_colorShift'
+    );
+
+
+  // ============================================================
+  // DOUBLE-SINGLE SPLIT
+  // ============================================================
+
+  function split(a) {
+
+    const c =
+      a * 4097;
+
+    const big =
+      c - (c - a);
+
+    const hi =
+      big;
+
+    const lo =
+      a - hi;
+
+    return [
+      hi,
+      lo
+    ];
+  }
+
+
+  // ============================================================
+  // INITIAL VIEW
+  // ============================================================
+
+  const INITIAL_CENTER_X =
+    -0.743643887037151;
+
+  const INITIAL_CENTER_Y =
+     0.13182590420533;
+
+  const START_SCALE =
+    2.5;
+
+
+  let centerX =
+    INITIAL_CENTER_X;
+
+  let centerY =
+    INITIAL_CENTER_Y;
+
+
+  // Keep scale in log2-space rather than repeatedly multiplying
+  // an ordinary Number. This delays numerical underflow and lets
+  // the zoom state continue without an artificial stopping point.
+
+  let log2Scale =
+    Math.log2(START_SCALE);
+
+  const START_LOG2 =
+    log2Scale;
+
+
+  let running =
+    true;
+
+  let colorShift =
+    0;
+
+  let speed =
+    10;
+
+
+  // ============================================================
+  // SCALE / ZOOM HELPERS
+  // ============================================================
+
+  function getScale() {
+
+    // There is intentionally no MIN_SCALE reset.
+    // The renderer will continue until floating-point precision
+    // itself prevents further useful detail.
+
+    return Math.max(
+      Math.pow(2, log2Scale),
+      Number.MIN_VALUE
+    );
+  }
+
+
+  function getZoomLabel() {
+
+    const zoomLog10 =
+      (
+        START_LOG2 -
+        log2Scale
+      ) * Math.LOG10E * Math.LN2;
+
+
+    if (zoomLog10 < 5) {
+
+      return (
+        Math.pow(
+          10,
+          zoomLog10
+        ).toFixed(1)
+        + 'x'
+      );
+    }
+
+
+    return (
+      '10^' +
+      zoomLog10.toFixed(2)
+      + 'x'
+    );
+  }
+
+
+  // ============================================================
+  // RESIZE
+  // ============================================================
+
+  function resize() {
+
+    const dpr =
+      Math.min(
+        window.devicePixelRatio || 1,
+        1.5
+      );
+
+
+    canvas.width =
+      Math.floor(
+        window.innerWidth * dpr
+      );
+
+
+    canvas.height =
+      Math.floor(
+        window.innerHeight * dpr
+      );
+
+
+    gl.viewport(
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+  }
+
+
+  window.addEventListener(
+    'resize',
+    resize
+  );
+
+
+  resize();
+
+
+  // ============================================================
+  // DRAW
+  // ============================================================
+
+  function draw() {
+
+    const scale =
+      getScale();
+
+
+    const zoomDepth =
+      Math.max(
+        0,
+        START_LOG2 -
+        log2Scale
+      );
+
+
+    const maxIter =
+      Math.min(
+        2200,
+        150 +
+        zoomDepth * 23
+      );
+
+
+    gl.uniform2f(
+      u_resolution,
+      canvas.width,
+      canvas.height
+    );
+
+
+    const cxs =
+      split(centerX);
+
+    const cys =
+      split(centerY);
+
+    const scs =
+      split(scale);
+
+
+    gl.uniform2f(
+      u_centerX,
+      cxs[0],
+      cxs[1]
+    );
+
+
+    gl.uniform2f(
+      u_centerY,
+      cys[0],
+      cys[1]
+    );
+
+
+    gl.uniform2f(
+      u_scale,
+      scs[0],
+      scs[1]
+    );
+
+
+    gl.uniform1f(
+      u_maxIter,
+      maxIter
+    );
+
+
+    gl.uniform1f(
+      u_colorShift,
+      colorShift
+    );
+
+
+    gl.drawArrays(
+      gl.TRIANGLE_STRIP,
+      0,
+      4
+    );
+
+
+    document.getElementById(
+      'zoomLabel'
+    ).textContent =
+      getZoomLabel();
+
+
+    document.getElementById(
+      'iterLabel'
+    ).textContent =
+      Math.round(maxIter);
+  }
+
+
+  // ============================================================
+  // ANIMATION
+  // ============================================================
+
+  function frame() {
+
+    if (running) {
+
+      const factor =
+        1 -
+        speed * 0.0009;
+
+
+      log2Scale +=
+        Math.log2(factor);
+
+
+      colorShift +=
+        0.0006;
+    }
+
+
+    draw();
+
+
+    requestAnimationFrame(
+      frame
+    );
+  }
+
+
+  // ============================================================
+  // PLAY / PAUSE
+  // ============================================================
+
+  const playBtn =
+    document.getElementById(
+      'playBtn'
+    );
+
+
+  playBtn.addEventListener(
+    'click',
+    () => {
+
+      running =
+        !running;
+
+
+      playBtn.textContent =
+        running
+          ? 'Pause'
+          : 'Play';
+    }
+  );
+
+
+  // ============================================================
+  // RESET
+  // ============================================================
+
+  document.getElementById(
+    'resetBtn'
+  ).addEventListener(
+    'click',
+    () => {
+
+      centerX =
+        INITIAL_CENTER_X;
+
+      centerY =
+        INITIAL_CENTER_Y;
+
+      log2Scale =
+        START_LOG2;
+
+      colorShift =
+        0;
+    }
+  );
+
+
+  // ============================================================
+  // SPEED
+  // ============================================================
+
+  document.getElementById(
+    'speed'
+  ).addEventListener(
+    'input',
+    (e) => {
+
+      speed =
+        parseFloat(
+          e.target.value
+        );
+    }
+  );
+
+
+  // ============================================================
+  // CLICK TO ZOOM
+  // ============================================================
+
+  canvas.addEventListener(
+    'click',
+    (e) => {
+
+      const rect =
+        canvas.getBoundingClientRect();
+
+
+      const px =
+        (e.clientX - rect.left)
+        / rect.width
+        * canvas.width;
+
+
+      const py =
+        (e.clientY - rect.top)
+        / rect.height
+        * canvas.height;
+
+
+      const w =
+        canvas.width;
+
+      const h =
+        canvas.height;
+
+
+      const uvx =
+        (px - 0.5 * w) / h;
+
+
+      const uvy =
+        (
+          (h - py)
+          - 0.5 * h
+        ) / h;
+
+
+      const scale =
+        getScale();
+
+
+      const newScale =
+        scale * 0.35;
+
+
+      centerX +=
+        uvx * (
+          scale -
+          newScale
+        );
+
+
+      centerY +=
+        uvy * (
+          scale -
+          newScale
+        );
+
+
+      log2Scale =
+        Math.log2(
+          newScale
+        );
+    }
+  );
+
+
+  // ============================================================
+  // SCROLL-WHEEL ZOOM
+  // ============================================================
+
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+
+      e.preventDefault();
+
+
+      const rect =
+        canvas.getBoundingClientRect();
+
+
+      // Mouse position in mathematical coordinates.
+      const mouseX =
+        (
+          (
+            (e.clientX - rect.left)
+            / rect.width
+            * canvas.width
+          )
+          - 0.5 * canvas.width
+        )
+        / canvas.height;
+
+
+      const mouseY =
+        (
+          (
+            canvas.height -
+            (e.clientY - rect.top)
+          )
+          - 0.5 * canvas.height
+        )
+        / canvas.height;
+
+
+      const oldScale =
+        getScale();
+
+
+      // Scroll down (positive wheel delta) = zoom in.
+      // Scroll up (negative wheel delta) = zoom out.
+      let zoomDelta =
+        -e.deltaY * 0.003;
+
+
+      // Prevent unusually large trackpad events from causing
+      // enormous jumps.
+      zoomDelta =
+        Math.max(
+          -6,
+          Math.min(
+            6,
+            zoomDelta
+          )
+        );
+
+
+      const newLog2Scale =
+        log2Scale +
+        zoomDelta;
+
+
+      const newScale =
+        Math.max(
+          Math.pow(
+            2,
+            newLog2Scale
+          ),
+          Number.MIN_VALUE
+        );
+
+
+      // Keep the point underneath the cursor stationary.
+      centerX +=
+        mouseX * (
+          oldScale -
+          newScale
+        );
+
+
+      centerY +=
+        mouseY * (
+          oldScale -
+          newScale
+        );
+
+
+      log2Scale =
+        newLog2Scale;
+
+    },
+    {
+      passive: false
+    }
+  );
+
+
+  // ============================================================
+  // KEYBOARD ZOOM
+  // ============================================================
+
+  window.addEventListener(
+    'keydown',
+    (e) => {
+
+      if (
+        e.key === '+' ||
+        e.key === '='
+      ) {
+
+        log2Scale -= 0.5;
+
+      } else if (
+        e.key === '-' ||
+        e.key === '_'
+      ) {
+
+        log2Scale += 0.5;
+      }
+    }
+  );
+
+
+  // ============================================================
+  // START
+  // ============================================================
+
+  requestAnimationFrame(
+    frame
+  );
+
+})();
+</script>
+
+</body>
+</html>
