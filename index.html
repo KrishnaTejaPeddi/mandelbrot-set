@@ -1,504 +1,998 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Infinite Mandelbrot Zoom</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="INFINITE: a GPU Mandelbrot explorer with perturbation-theory deep zoom.">
+<title>INFINITE · Mandelbrot explorer</title>
 <style>
-  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; height: 100%; }
-  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
-  canvas.dragging { cursor: grabbing; }
-  #ui {
-    position: fixed; top: 12px; left: 12px; color: #eee;
-    font-family: -apple-system, Helvetica, Arial, sans-serif; font-size: 13px;
-    background: rgba(0,0,0,0.55); padding: 10px 14px; border-radius: 10px;
-    line-height: 1.7; user-select: none; backdrop-filter: blur(4px);
-  }
-  #ui strong { font-size: 14px; }
-  button {
-    background: #222; color: #fff; border: 1px solid #555; border-radius: 5px;
-    padding: 4px 12px; margin-right: 6px; cursor: pointer; font-size: 12px;
-  }
-  button:hover { background: #3a3a3a; }
-  input[type=range] { vertical-align: middle; width: 100px; }
-  #hint { opacity: 0.75; font-size: 11px; margin-top: 4px; }
-  #err {
-    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    color: #fff; font-family: sans-serif; text-align: center; max-width: 80%; display: none;
-  }
+:root{
+  --bg:#030407; --ink:#e8f1ff; --mut:rgba(214,228,255,.62); --dim:rgba(214,228,255,.38);
+  --glass:rgba(10,13,21,.7); --glass2:rgba(18,24,38,.8); --line:rgba(150,200,255,.14); --line2:rgba(150,200,255,.26);
+  --acc:#6ff3ff; --acc2:#9d8cff; --glow:0 0 14px rgba(111,243,255,.35);
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;cursor:grab;background:var(--bg)}
+#gl.drag{cursor:grabbing}
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);box-shadow:0 10px 40px -18px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.04)}
+.ui{transition:opacity .35s ease,transform .35s ease}
+body.hidden-ui .ui{opacity:0;pointer-events:none}
+
+/* top bar */
+.top{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:10px;z-index:5;pointer-events:none}
+.top>*{pointer-events:auto}
+.logo{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px 0 12px;border-radius:14px}
+.logo svg{width:26px;height:26px;filter:drop-shadow(0 0 6px rgba(111,243,255,.55))}
+.logo b{font-weight:600;letter-spacing:.32em;font-size:13px;padding-left:2px}
+.read{flex:1;display:flex;justify-content:center;gap:8px;min-width:0}
+.chip{height:44px;border-radius:14px;padding:0 14px;display:flex;align-items:center;gap:10px;white-space:nowrap;font-family:var(--mono);font-size:12.5px}
+.chip small{font-family:var(--sans);color:var(--dim);font-size:11px}
+.chip .v{color:var(--acc);text-shadow:var(--glow)}
+.iconbtn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.iconbtn:hover{background:var(--glass2);border-color:var(--line2)}
+.iconbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#fps .v.warn{color:#ffc46b;text-shadow:0 0 12px rgba(255,196,107,.35)}
+.prog{position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,transparent,var(--acc));box-shadow:0 0 10px var(--acc);z-index:6;transition:width .15s linear,opacity .5s}
+.status{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:50%;transform:translateX(-50%);font:12px var(--mono);color:var(--mut);padding:6px 12px;border-radius:10px;z-index:5;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.status.on{opacity:1}
+
+/* dock */
+.dock{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:18px;z-index:5;max-width:calc(100vw - 20px)}
+.dock .sep{width:1px;height:26px;background:var(--line);margin:0 6px;flex:none}
+.dock>*{flex:none}
+.iter{display:flex;align-items:center;gap:10px;padding:0 6px;height:44px}
+.iter label{font-size:11px;color:var(--dim)}
+.iter output{font:12.5px var(--mono);color:var(--acc);min-width:64px;text-align:right;text-shadow:var(--glow)}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:44px;width:130px;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--line2))}
+input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--line2))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;margin-top:-6.5px;background:#0b111b;border:2px solid var(--acc);box-shadow:var(--glow)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#0b111b;border:2px solid var(--acc)}
+.tog{height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line);font-size:11.5px;color:var(--mut);transition:all .2s}
+.tog[aria-pressed=true]{color:#041014;background:var(--acc);border-color:var(--acc);box-shadow:var(--glow)}
+select{height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(8,12,20,.7);padding:0 30px 0 10px;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 15px) 16px,calc(100% - 10px) 16px;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer}
+.dock select{height:44px;border-radius:12px;border-color:transparent;background-color:transparent}
+.dock select:hover{background-color:var(--glass2)}
+select option{background:#0b111b}
+
+/* settings panel */
+.panel{background:rgba(8,11,18,.86);position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px);width:min(360px,calc(100vw - 24px));border-radius:18px;z-index:6;display:flex;flex-direction:column;transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.panel.open{transform:none;opacity:1;pointer-events:auto}
+.panel header{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 6px 18px}
+.panel header h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.08em;color:var(--mut)}
+.scroll{overflow-y:auto;padding:0 18px 18px;scrollbar-width:thin}
+.sec{padding:14px 0;border-top:1px solid var(--line)}
+.sec:first-child{border-top:0}
+.sec h3{margin:0 0 10px;font-size:11.5px;font-weight:600;color:var(--acc);letter-spacing:.06em}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+.row>span{color:var(--mut);font-size:13px}
+.row select{min-width:150px}
+.row input[type=range]{width:150px}
+.row output{font:12px var(--mono);color:var(--ink);min-width:44px;text-align:right}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btn{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:rgba(8,12,20,.5);font-size:12.5px;transition:all .2s}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+.mono{font:11.5px/1.5 var(--mono);color:var(--mut);word-break:break-all}
+.coord{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;font:11.5px/1.5 var(--mono)}
+.coord b{color:var(--dim);font-weight:400}
+.coord span{color:var(--ink);max-height:4.5em;overflow:hidden;word-break:break-all}
+.info{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12px}
+.info b{color:var(--dim);font-weight:400}
+.info span{font-family:var(--mono);font-size:11.5px;text-align:right}
+.grad{display:flex;gap:8px;margin-top:8px}
+.grad input{width:44px;height:34px;border-radius:8px;border:1px solid var(--line);background:none;padding:2px;cursor:pointer}
+.swatch{height:10px;border-radius:5px;margin-top:8px;border:1px solid var(--line)}
+.favs{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.favs li{display:flex;align-items:center;gap:6px}
+.favs li button.go{flex:1;text-align:left;min-height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.favs li button.go:hover{border-color:var(--acc)}
+.favs li button.del{width:36px;height:36px;border-radius:9px;color:var(--dim)}
+.favs li button.del:hover{color:#ff8a8a}
+.hint{color:var(--dim);font-size:11.5px;margin:6px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px);transform:translate(-50%,10px);padding:9px 16px;border-radius:12px;font-size:12.5px;opacity:0;pointer-events:none;transition:all .3s;z-index:7;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.fallback{position:fixed;inset:0;display:grid;place-items:center;padding:24px;z-index:9;background:var(--bg)}
+.fallback div{max-width:460px;padding:28px;border-radius:18px;text-align:center}
+.fallback h2{margin:0 0 10px;letter-spacing:.2em;font-size:16px}
+.fallback p{color:var(--mut);margin:0}
+
+@media (max-width:760px){
+  .read .chip.prec{display:none}
+  .logo b{display:none}
+  .logo{padding:0 10px}
+  .dock{left:10px;right:10px;transform:none;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+  .dock::-webkit-scrollbar{display:none}
+  .iter input[type=range]{width:96px}
+  .iter label{display:none}
+  .iter output{min-width:0}
+  .panel{top:auto;left:10px;right:10px;width:auto;height:min(62vh,560px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 66px);transform:translateY(calc(100% + 90px))}
+  .panel.open{transform:none}
+}
+@media (max-width:420px){ .chip{padding:0 10px} .chip small{display:none} }
+@media (prefers-reduced-motion:reduce){ .ui,.panel,.toast,.prog{transition:none} }
 </style>
 </head>
 <body>
-<canvas id="glcanvas"></canvas>
-<div id="ui">
-  <strong>Mandelbrot &mdash; Infinite Zoom</strong><br>
-  Depth: <span id="zoomLabel">1x</span> &nbsp;|&nbsp; Iterations: <span id="iterLabel">0</span><br>
-  <button id="playBtn">Pause</button>
-  <button id="resetBtn">Reset</button>
-  Speed <input id="speed" type="range" min="1" max="30" value="10">
-  <div id="hint">Scroll to zoom &middot; drag to pan &middot; click to dive in</div>
+<canvas id="gl" aria-label="Mandelbrot set. Drag to pan, scroll or pinch to zoom."></canvas>
+<div class="prog ui" id="prog"></div>
+
+<div class="top ui">
+  <div class="logo glass" title="INFINITE">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 11c-3 0-5 2.2-5 5s2 5 5 5c4.5 0 9.5-10 14-10 3 0 5 2.2 5 5s-2 5-5 5c-4.5 0-9.5-10-14-10z" fill="none" stroke="#6ff3ff" stroke-width="2.2" stroke-linecap="round"/></svg>
+    <b>INFINITE</b>
+  </div>
+  <div class="read">
+    <div class="chip glass" title="Magnification relative to the full set"><small>Zoom</small><span class="v" id="zoomv">1×</span></div>
+    <div class="chip glass prec" title="Current numerical method"><small>Precision</small><span id="precv">–</span></div>
+  </div>
+  <div class="chip glass" id="fps" title="Frames presented per second while the view is changing"><small>FPS</small><span class="v" id="fpsv">–</span></div>
+  <button class="iconbtn glass" id="setBtn" aria-label="Settings" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
-<div id="err">Your browser doesn't support WebGL2, which this demo needs.<br>Try a recent Chrome, Firefox, or Edge.</div>
+<div class="status glass ui" id="status" role="status" aria-live="polite"></div>
+
+<div class="dock glass ui" role="toolbar" aria-label="Explorer controls">
+  <button class="iconbtn" id="zOut" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg></button>
+  <button class="iconbtn" id="zIn" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/></svg></button>
+  <span class="sep"></span>
+  <div class="iter"><label for="iterR">Iterations</label><input type="range" id="iterR" min="6" max="20" step="0.01" aria-label="Iteration limit"><output id="iterV">256</output><button class="tog" id="autoT" aria-pressed="true" title="Automatic iteration scaling">Auto</button></div>
+  <span class="sep"></span>
+  <select id="palD" aria-label="Color palette"></select>
+  <span class="sep"></span>
+  <button class="iconbtn" id="resetB" aria-label="Reset view" title="Reset view (R)"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+  <button class="iconbtn" id="randB" aria-label="Random location" title="Random location"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg></button>
+  <button class="iconbtn" id="shotB" aria-label="Save PNG screenshot" title="Save PNG (S)"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  <button class="iconbtn" id="fsB" aria-label="Toggle fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+
+<aside class="panel glass" id="panel" aria-label="Settings">
+  <header><h2>Settings</h2><button class="iconbtn" id="closeP" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="scroll">
+    <section class="sec">
+      <h3>Location</h3>
+      <div class="row"><span>Preset</span><select id="presetS" aria-label="Preset location"></select></div>
+      <div class="coord" style="margin-top:8px"><b>Re</b><span id="reV">–</span><b>Im</b><span id="imV">–</span><b>Height</b><span id="hV">–</span></div>
+      <div class="btnrow"><button class="btn" id="copyB">Copy link</button><button class="btn" id="saveFavB">Save favourite</button></div>
+      <ul class="favs" id="favs"></ul>
+    </section>
+    <section class="sec">
+      <h3>Rendering</h3>
+      <div class="row"><span>Quality</span><select id="qualS" aria-label="Render quality"><option value="0.5">Fast (half resolution)</option><option value="1" selected>Sharp (native)</option><option value="2">Ultra (4× supersampled)</option></select></div>
+      <div class="row"><span>Max iterations</span><output id="iterV2">–</output></div>
+      <div class="row"><span>Escape-time detail</span><input type="range" id="bailR" min="8" max="24" step="1" value="16" aria-label="Bailout exponent"><output id="bailV">2¹⁶</output></div>
+      <div class="row"><span>Distance estimation</span><button class="tog" id="deT" aria-pressed="true">On</button></div>
+      <div class="row"><span>Boundary shading</span><input type="range" id="deR" min="0" max="1" step="0.01" value="0.55" aria-label="Boundary shading strength"><output id="deV">0.55</output></div>
+      <div class="row"><span>Relief lighting</span><input type="range" id="ltR" min="0" max="1" step="0.01" value="0.35" aria-label="Relief lighting strength"><output id="ltV">0.35</output></div>
+      <div class="row"><span>Light angle</span><input type="range" id="laR" min="0" max="360" step="1" value="45" aria-label="Light angle"><output id="laV">45°</output></div>
+    </section>
+    <section class="sec">
+      <h3>Colour</h3>
+      <div class="row"><span>Palette</span><select id="palS" aria-label="Palette"></select></div>
+      <div class="swatch" id="swatch"></div>
+      <div class="grad" id="gradBox" hidden><input type="color" value="#05010f" aria-label="Gradient stop 1"><input type="color" value="#3b1a8f" aria-label="Gradient stop 2"><input type="color" value="#ff5ec4" aria-label="Gradient stop 3"><input type="color" value="#ffe9a8" aria-label="Gradient stop 4"><input type="color" value="#1bd6ff" aria-label="Gradient stop 5"></div>
+      <div class="row"><span>Mapping</span><select id="mapS" aria-label="Iteration mapping"><option value="0">Linear</option><option value="1">Square root</option><option value="2">Logarithmic</option></select></div>
+      <div class="row"><span>Density</span><input type="range" id="denR" min="-4" max="4" step="0.01" value="0" aria-label="Colour density"><output id="denV">1.00×</output></div>
+      <div class="row"><span>Offset</span><input type="range" id="offR" min="0" max="1" step="0.001" value="0" aria-label="Palette offset"><output id="offV">0.00</output></div>
+      <div class="row"><span>Colour cycling</span><input type="range" id="cycR" min="-1" max="1" step="0.01" value="0" aria-label="Colour cycling speed"><output id="cycV">off</output></div>
+      <div class="row"><span>Interior</span><input type="color" id="inC" value="#000000" aria-label="Interior colour" style="width:44px;height:34px;border-radius:8px;border:1px solid var(--line);background:none;padding:2px"></div>
+    </section>
+    <section class="sec">
+      <h3>Engine</h3>
+      <div class="info">
+        <b>Method</b><span id="iMethod">–</span>
+        <b>Reference orbit</b><span id="iRef">–</span>
+        <b>Reference time</b><span id="iRefT">–</span>
+        <b>Coordinate precision</b><span id="iPC">–</span>
+        <b>Render target</b><span id="iTgt">–</span>
+        <b>Last GPU pass</b><span id="iGpu">–</span>
+        <b>Progress</b><span id="iProg">–</span>
+      </div>
+      <p class="hint">Drag to pan. Scroll, pinch or double-click to zoom (Shift + double-click zooms out). Keys: + − arrows, R reset, F fullscreen, S screenshot, H hide interface.</p>
+      <p class="hint">Deep zoom uses perturbation theory: one reference orbit is computed in arbitrary-precision integer arithmetic, and every pixel's small difference from it is iterated on the GPU with an extended exponent. Depth is limited to 10<sup>−1000</sup> here; very deep views need many iterations and a slow reference orbit.</p>
+    </section>
+  </div>
+</aside>
+<div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+<div class="fallback" id="fallback" hidden><div class="glass"><h2>INFINITE</h2><p id="fallbackMsg">This explorer needs WebGL 2, which this browser or device does not provide. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration enabled.</p></div></div>
 
 <script>
-(function () {
-  const canvas = document.getElementById('glcanvas');
-  const gl = canvas.getContext('webgl2', { antialias: false });
-  if (!gl) { document.getElementById('err').style.display = 'block'; return; }
-
-  // =========================================================================
-  // Arbitrary-precision reference orbit (BigInt), rendered via perturbation
-  // theory. Every pixel is drawn as a tiny, extended-range OFFSET from one
-  // very precise orbit, instead of representing its coordinate directly.
-  // That offset is carried through the shader as (mantissa, exponent), so it
-  // can be astronomically small without ever underflowing to zero -- this is
-  // what removes the "stops and pixelates" ceiling that a fixed-precision
-  // approach (float, double, or double-single) always eventually hits.
-  //
-  // Panning and zoom-to-cursor are handled by a second, cheap layer: a
-  // "view offset" from the reference point, tracked in the same
-  // (mantissa, exponent) format but in plain JS doubles. That's exact enough
-  // for any real interaction, and means we never have to recompute the
-  // expensive BigInt orbit while the user is dragging or scrolling.
-  // =========================================================================
-  const FRAC_BITS_NUM = 3072;
-  const FRAC_BITS = BigInt(FRAC_BITS_NUM);
-  const ORBIT_CAPACITY = 2000;
-
-  function bigFromDecimalString(str) {
-    let neg = false;
-    if (str[0] === '-') { neg = true; str = str.slice(1); }
-    const parts = str.split('.');
-    const intPart = parts[0] || '0';
-    const fracPart = parts[1] || '';
-    let intBig = BigInt(intPart) << FRAC_BITS;
-    let fracBig = 0n;
-    if (fracPart.length > 0) {
-      const numerator = BigInt(fracPart) << FRAC_BITS;
-      const denominator = 10n ** BigInt(fracPart.length);
-      fracBig = numerator / denominator;
-    }
-    const result = intBig + fracBig;
-    return neg ? -result : result;
+'use strict';
+{
+/* =====================================================================
+   PRECISION ENGINE
+   Coordinates are BigInt fixed-point numbers: value = n / 2^PC, where PC
+   (fractional bits) grows with zoom depth, so panning and zooming never
+   round the view centre to a JavaScript double. View height is stored as
+   L = log2(height), an ordinary Number, which covers any depth we allow.
+   ===================================================================== */
+const Fixed = (() => {
+  const abs = v => (v < 0n ? -v : v);
+  const NIB = [0,1,2,2,3,3,3,3,4,4,4,4,4,4,4,4];
+  function bitLength(v){ v = abs(v); if (v === 0n) return 0; const s = v.toString(16); return (s.length - 1) * 4 + NIB[parseInt(s[0], 16)]; }
+  // 2^n for any integer or real n, without overflow in intermediate steps
+  function pow2(n){ if (n > 1023) return Infinity; if (n < -1074) return 0; if (Number.isInteger(n)) return 2 ** n; return Math.pow(2, n); }
+  function mulPow2(x, n){ if (n < -1000){ return mulPow2(x * pow2(-1000), n + 1000); } if (n > 1000){ return mulPow2(x * pow2(1000), n - 1000); } return x * pow2(n); }
+  // BigInt v times 2^-bits, as a Number (exact to 53 bits)
+  function toNum(v, bits){ if (v === 0n) return 0; const bl = bitLength(v); if (bl <= 53) return mulPow2(Number(v), -bits); const sh = bl - 60; return mulPow2(Number(v >> BigInt(sh)), sh - bits); }
+  // Number x times 2^bits, as a BigInt (bits must be an integer)
+  function fromNum(x, bits){ if (!x || !isFinite(x)) return 0n; const e = Math.floor(Math.log2(Math.abs(x))); const m = mulPow2(x, -e); const M = BigInt(Math.round(m * 4503599627370496)); const s = e - 52 + bits; return s >= 0 ? M << BigInt(s) : M >> BigInt(-s); }
+  function align(v, from, to){ return to >= from ? v << BigInt(to - from) : v >> BigInt(from - to); }
+  // decimal string -> fixed point with P fractional bits (accepts optional exponent)
+  function parseDec(str, P){
+    let s = String(str).trim().toLowerCase(); if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(s)) return null;
+    let neg = false; if (s[0] === '-' || s[0] === '+'){ neg = s[0] === '-'; s = s.slice(1); }
+    let ex = 0; const ei = s.indexOf('e'); if (ei >= 0){ ex = parseInt(s.slice(ei + 1), 10); s = s.slice(0, ei); }
+    let [ip, fp = ''] = s.split('.'); const digits = (ip || '0') + fp; ex -= fp.length;
+    let D = BigInt(digits.replace(/^0+(?=\d)/, '')); let v;
+    if (ex >= 0) v = (D * 10n ** BigInt(ex)) << BigInt(P); else { const den = 10n ** BigInt(-ex); v = ((D << BigInt(P + 1)) / den + 1n) >> 1n; }
+    return neg ? -v : v;
   }
-
-  function bigMul(a, b) { return (a * b) >> FRAC_BITS; }
-
-  function bigToFloat(a) {
-    const KEEP = 60n;
-    const shifted = a >> (FRAC_BITS - KEEP);
-    return Number(shifted) / Math.pow(2, Number(KEEP));
+  function formatDec(v, P, digits){
+    const neg = v < 0n; v = abs(v); const ip = v >> BigInt(P); const fr = v - (ip << BigInt(P));
+    const f = ((fr * 10n ** BigInt(digits)) + (1n << BigInt(P - 1))) >> BigInt(P);
+    let fs = f.toString(); let ipo = ip; if (fs.length > digits){ ipo += 1n; fs = fs.slice(1); }
+    return (neg ? '-' : '') + ipo + '.' + fs.padStart(digits, '0');
   }
-
-  function computeReferenceOrbit(cxBig, cyBig, maxIter) {
-    let zx = 0n, zy = 0n;
-    const orbit = new Float32Array(maxIter * 2);
-    const escapeThreshold = 4n << FRAC_BITS;
-    let length = maxIter;
-    for (let i = 0; i < maxIter; i++) {
-      orbit[i * 2] = bigToFloat(zx);
-      orbit[i * 2 + 1] = bigToFloat(zy);
-      const zx2 = bigMul(zx, zx);
-      const zy2 = bigMul(zy, zy);
-      const mag2 = zx2 + zy2;
-      if (mag2 > escapeThreshold) { length = i + 1; break; }
-      const zxzy = bigMul(zx, zy);
-      const newZx = zx2 - zy2 + cxBig;
-      const newZy = (zxzy << 1n) + cyBig;
-      zx = newZx; zy = newZy;
-    }
-    return { orbit, length };
-  }
-
-  // ---- plain-JS extended-precision helpers for the view offset (pan/zoom) ----
-  // value = {m:[re,im], e}  meaning actual value = m * 2^e
-  function xnorm(v) {
-    const mag = Math.max(Math.abs(v.m[0]), Math.abs(v.m[1]));
-    if (mag > 0) {
-      const shift = Math.floor(Math.log2(mag));
-      const factor = Math.pow(2, -shift);
-      v.m = [v.m[0] * factor, v.m[1] * factor];
-      v.e += shift;
-    }
-    return v;
-  }
-  function xadd(a, b) {
-    let m1 = a.m, e1 = a.e, m2 = b.m, e2 = b.e;
-    if (e1 < e2) { const tm = m1; m1 = m2; m2 = tm; const te = e1; e1 = e2; e2 = te; }
-    const diff = e1 - e2;
-    const factor = diff > 1100 ? 0 : Math.pow(2, -diff);
-    return xnorm({ m: [m1[0] + m2[0] * factor, m1[1] + m2[1] * factor], e: e1 });
-  }
-  function xneg(a) { return { m: [-a.m[0], -a.m[1]], e: a.e }; }
-  function xsub(a, b) { return xadd(a, xneg(b)); }
-  function scaleFromLog2(logScaleVal) {
-    const exponent = Math.floor(logScaleVal);
-    const mantissa = Math.pow(2, logScaleVal - exponent);
-    return { m: mantissa, e: exponent };
-  }
-  function scalarToComplexOffset(uv, scaleObj) {
-    return xnorm({ m: [uv[0] * scaleObj.m, uv[1] * scaleObj.m], e: scaleObj.e });
-  }
-  function toUV(px, py, w, h) {
-    return [(px - 0.5 * w) / h, ((h - py) - 0.5 * h) / h];
-  }
-
-  // ---------- shaders ----------
-  const vsSource = `#version 300 es
-    in vec2 a_pos;
-    void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
-  `;
-
-  const fsSource = `#version 300 es
-    precision highp float;
-    precision highp int;
-    precision highp sampler2D;
-    out vec4 outColor;
-
-    uniform vec2 u_resolution;
-    uniform sampler2D u_orbit;
-    uniform float u_orbitLen;
-    uniform float u_maxIter;
-    uniform float u_scaleMantissa;
-    uniform float u_scaleExponent;
-    uniform vec2 u_offsetMantissa;
-    uniform float u_offsetExponent;
-    uniform float u_colorShift;
-
-    const int MAX_ITER_CONST = 2000;
-
-    void xnormalize(inout vec2 m, inout float e) {
-      float mag = max(abs(m.x), abs(m.y));
-      if (mag > 0.0) {
-        float shift = floor(log2(mag));
-        m *= exp2(-shift);
-        e += shift;
-      }
-    }
-
-    void xadd(vec2 m1, float e1, vec2 m2, float e2, out vec2 outM, out float outE) {
-      if (e1 < e2) {
-        vec2 tm = m1; m1 = m2; m2 = tm;
-        float te = e1; e1 = e2; e2 = te;
-      }
-      float diff = e1 - e2;
-      vec2 m2a = (diff > 60.0) ? vec2(0.0) : m2 * exp2(-diff);
-      outM = m1 + m2a;
-      outE = e1;
-      xnormalize(outM, outE);
-    }
-
-    void xsquare(vec2 m, float e, out vec2 outM, out float outE) {
-      outM = vec2(m.x * m.x - m.y * m.y, 2.0 * m.x * m.y);
-      outE = e * 2.0;
-      xnormalize(outM, outE);
-    }
-
-    void xmulPlain(vec2 m, float e, vec2 z, out vec2 outM, out float outE) {
-      outM = vec2(m.x * z.x - m.y * z.y, m.x * z.y + m.y * z.x);
-      outE = e;
-      xnormalize(outM, outE);
-    }
-
-    vec3 hsv2rgb(vec3 c) {
-      vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
-      vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-      return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
-    }
-
-    void main() {
-      vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution) / u_resolution.y;
-
-      vec2 dcLocalM = uv * u_scaleMantissa;
-      float dcLocalE = u_scaleExponent;
-      xnormalize(dcLocalM, dcLocalE);
-
-      vec2 dcM; float dcE;
-      xadd(u_offsetMantissa, u_offsetExponent, dcLocalM, dcLocalE, dcM, dcE);
-
-      vec2 dzM = vec2(0.0);
-      float dzE = -1.0e6;
-
-      int maxI = int(min(u_maxIter, u_orbitLen));
-      bool escaped = false;
-      float smoothI = 0.0;
-
-      for (int i = 0; i < MAX_ITER_CONST; i++) {
-        if (i >= maxI) break;
-        vec2 Zn = texelFetch(u_orbit, ivec2(i, 0), 0).xy;
-
-        float safeE = max(dzE, -1000.0);
-        vec2 actualDz = dzM * exp2(safeE);
-        vec2 total = Zn + actualDz;
-        float mag2 = dot(total, total);
-        if (mag2 > 4.0) {
-          escaped = true;
-          smoothI = float(i) + 1.0 - log2(log2(mag2));
-          break;
-        }
-
-        vec2 twoZnDzM; float twoZnDzE;
-        xmulPlain(dzM, dzE, 2.0 * Zn, twoZnDzM, twoZnDzE);
-
-        vec2 dz2M; float dz2E;
-        xsquare(dzM, dzE, dz2M, dz2E);
-
-        vec2 sumM; float sumE;
-        xadd(twoZnDzM, twoZnDzE, dz2M, dz2E, sumM, sumE);
-
-        vec2 newDzM; float newDzE;
-        xadd(sumM, sumE, dcM, dcE, newDzM, newDzE);
-
-        dzM = newDzM; dzE = newDzE;
-      }
-
-      if (!escaped) {
-        outColor = vec4(0.0, 0.0, 0.0, 1.0);
-      } else {
-        float t = smoothI * 0.015 + u_colorShift;
-        vec3 col = hsv2rgb(vec3(fract(t), 0.75, 1.0));
-        outColor = vec4(col, 1.0);
-      }
-    }
-  `;
-
-  function compile(type, src) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
-    return s;
-  }
-
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
-  gl.useProgram(prog);
-
-  const quad = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
-  const buf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
-  const posLoc = gl.getAttribLocation(prog, 'a_pos');
-  gl.enableVertexAttribArray(posLoc);
-  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
-
-  const u_resolution = gl.getUniformLocation(prog, 'u_resolution');
-  const u_orbit = gl.getUniformLocation(prog, 'u_orbit');
-  const u_orbitLen = gl.getUniformLocation(prog, 'u_orbitLen');
-  const u_maxIter = gl.getUniformLocation(prog, 'u_maxIter');
-  const u_scaleMantissa = gl.getUniformLocation(prog, 'u_scaleMantissa');
-  const u_scaleExponent = gl.getUniformLocation(prog, 'u_scaleExponent');
-  const u_offsetMantissa = gl.getUniformLocation(prog, 'u_offsetMantissa');
-  const u_offsetExponent = gl.getUniformLocation(prog, 'u_offsetExponent');
-  const u_colorShift = gl.getUniformLocation(prog, 'u_colorShift');
-
-  const orbitTex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, orbitTex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-  const points = [
-    { x: '-0.743643887037151', y: '0.13182590420533' },     // Seahorse Valley
-    { x: '-0.16070135', y: '1.0375665' },                    // spiral arm
-    { x: '0.001643721971153', y: '-0.822467633298876' },     // scepter valley
-    { x: '-1.749705768080503', y: '0.0' },                   // Feigenbaum point
-    { x: '-0.7746806106269039', y: '-0.1374168856037867' }   // mini spiral
-  ];
-
-  const START_LOG_SCALE = Math.log2(2.5);
-  let orbitLength = 1;
-  let logScale = START_LOG_SCALE;
-  let viewOffset = { m: [0, 0], e: 0 };
-  let running = true;
-  let colorShift = 0;
-  let speed = 10;
-
-  function rebuildOrbit(xStr, yStr) {
-    const cxBig = bigFromDecimalString(xStr);
-    const cyBig = bigFromDecimalString(yStr);
-    const result = computeReferenceOrbit(cxBig, cyBig, ORBIT_CAPACITY);
-    orbitLength = result.length;
-    gl.bindTexture(gl.TEXTURE_2D, orbitTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, ORBIT_CAPACITY, 1, 0, gl.RG, gl.FLOAT, result.orbit);
-  }
-
-  function setTarget(idx) {
-    const p = points[idx];
-    logScale = START_LOG_SCALE;
-    viewOffset = { m: [0, 0], e: 0 };
-    rebuildOrbit(p.x, p.y);
-  }
-
-  function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    canvas.width = Math.floor(window.innerWidth * dpr);
-    canvas.height = Math.floor(window.innerHeight * dpr);
-    gl.viewport(0, 0, canvas.width, canvas.height);
-  }
-  window.addEventListener('resize', resize);
-  resize();
-
-  function zoomDepthLabel() {
-    const depthLog10 = (START_LOG_SCALE - logScale) * Math.log10(2);
-    if (depthLog10 < 3) return Math.pow(10, depthLog10).toFixed(1) + 'x';
-    return '1e' + depthLog10.toFixed(1) + 'x';
-  }
-
-  function draw() {
-    const scaleObj = scaleFromLog2(logScale);
-    const maxIter = Math.min(ORBIT_CAPACITY, Math.max(150, 150 + (-logScale) * 12));
-
-    gl.uniform2f(u_resolution, canvas.width, canvas.height);
-    gl.uniform1f(u_maxIter, maxIter);
-    gl.uniform1f(u_scaleMantissa, scaleObj.m);
-    gl.uniform1f(u_scaleExponent, scaleObj.e);
-    gl.uniform2f(u_offsetMantissa, viewOffset.m[0], viewOffset.m[1]);
-    gl.uniform1f(u_offsetExponent, viewOffset.e);
-    gl.uniform1f(u_orbitLen, orbitLength);
-    gl.uniform1f(u_colorShift, colorShift);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, orbitTex);
-    gl.uniform1i(u_orbit, 0);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-    document.getElementById('zoomLabel').textContent = zoomDepthLabel();
-    document.getElementById('iterLabel').textContent = Math.round(maxIter);
-  }
-
-  function frame() {
-    if (running) {
-      logScale -= speed * 0.00085;
-      logScale = Math.min(logScale, START_LOG_SCALE);
-      colorShift += 0.0006;
-    }
-    draw();
-    requestAnimationFrame(frame);
-  }
-
-  // ---------- controls ----------
-  const playBtn = document.getElementById('playBtn');
-  playBtn.addEventListener('click', () => {
-    running = !running;
-    playBtn.textContent = running ? 'Pause' : 'Play';
-  });
-
-  document.getElementById('resetBtn').addEventListener('click', () => setTarget(0));
-
-  document.getElementById('speed').addEventListener('input', (e) => {
-    speed = parseFloat(e.target.value);
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key === '+' || e.key === '=') logScale -= 0.5;
-    else if (e.key === '-' || e.key === '_') { logScale += 0.5; logScale = Math.min(logScale, START_LOG_SCALE); }
-  });
-
-  // scroll down => zoom in toward cursor, scroll up => zoom out
-  canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width * canvas.width;
-    const py = (e.clientY - rect.top) / rect.height * canvas.height;
-    const uv = toUV(px, py, canvas.width, canvas.height);
-
-    const oldScale = scaleFromLog2(logScale);
-    const pointUnderCursor = xadd(viewOffset, scalarToComplexOffset(uv, oldScale));
-
-    logScale -= e.deltaY * 0.0015;
-    logScale = Math.min(logScale, START_LOG_SCALE);
-
-    const newScale = scaleFromLog2(logScale);
-    viewOffset = xsub(pointUnderCursor, scalarToComplexOffset(uv, newScale));
-  }, { passive: false });
-
-  // ---------- drag to pan, click (no drag) to dive in ----------
-  let isDragging = false, dragMoved = false, lastPx = 0, lastPy = 0;
-
-  function pointerDown(px, py) {
-    isDragging = true; dragMoved = false;
-    lastPx = px; lastPy = py;
-    canvas.classList.add('dragging');
-  }
-  function pointerMove(px, py) {
-    if (!isDragging) return;
-    if (Math.abs(px - lastPx) > 2 || Math.abs(py - lastPy) > 2) dragMoved = true;
-    const uvLast = toUV(lastPx, lastPy, canvas.width, canvas.height);
-    const uvCur = toUV(px, py, canvas.width, canvas.height);
-    const duv = [uvCur[0] - uvLast[0], uvCur[1] - uvLast[1]];
-    const scaleObj = scaleFromLog2(logScale);
-    viewOffset = xsub(viewOffset, scalarToComplexOffset(duv, scaleObj));
-    lastPx = px; lastPy = py;
-  }
-  function pointerUp(px, py) {
-    canvas.classList.remove('dragging');
-    if (isDragging && !dragMoved) {
-      const uv = toUV(px, py, canvas.width, canvas.height);
-      const scaleObj = scaleFromLog2(logScale);
-      viewOffset = xadd(viewOffset, scalarToComplexOffset(uv, scaleObj));
-      logScale += Math.log2(0.35);
-    }
-    isDragging = false;
-  }
-
-  function canvasPoint(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    return [(clientX - rect.left) / rect.width * canvas.width, (clientY - rect.top) / rect.height * canvas.height];
-  }
-
-  canvas.addEventListener('mousedown', (e) => { const [px, py] = canvasPoint(e.clientX, e.clientY); pointerDown(px, py); });
-  window.addEventListener('mousemove', (e) => { const [px, py] = canvasPoint(e.clientX, e.clientY); pointerMove(px, py); });
-  window.addEventListener('mouseup', (e) => { const [px, py] = canvasPoint(e.clientX, e.clientY); pointerUp(px, py); });
-
-  // touch: one finger drags/dives, two fingers pinch-zoom
-  let pinchDist = 0, pinchMidUV = [0, 0];
-  canvas.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    if (e.touches.length === 1) {
-      const [px, py] = canvasPoint(e.touches[0].clientX, e.touches[0].clientY);
-      pointerDown(px, py);
-    } else if (e.touches.length === 2) {
-      isDragging = false;
-      const [p1x, p1y] = canvasPoint(e.touches[0].clientX, e.touches[0].clientY);
-      const [p2x, p2y] = canvasPoint(e.touches[1].clientX, e.touches[1].clientY);
-      pinchDist = Math.hypot(p2x - p1x, p2y - p1y);
-      pinchMidUV = toUV((p1x + p2x) / 2, (p1y + p2y) / 2, canvas.width, canvas.height);
-    }
-  }, { passive: false });
-
-  canvas.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    if (e.touches.length === 1 && isDragging) {
-      const [px, py] = canvasPoint(e.touches[0].clientX, e.touches[0].clientY);
-      pointerMove(px, py);
-    } else if (e.touches.length === 2) {
-      const [p1x, p1y] = canvasPoint(e.touches[0].clientX, e.touches[0].clientY);
-      const [p2x, p2y] = canvasPoint(e.touches[1].clientX, e.touches[1].clientY);
-      const dist = Math.hypot(p2x - p1x, p2y - p1y);
-      if (pinchDist > 0) {
-        const ratio = dist / pinchDist;
-        const oldScale = scaleFromLog2(logScale);
-        const pointUnderMid = xadd(viewOffset, scalarToComplexOffset(pinchMidUV, oldScale));
-        logScale -= Math.log2(ratio);
-        logScale = Math.min(logScale, START_LOG_SCALE);
-        const newScale = scaleFromLog2(logScale);
-        viewOffset = xsub(pointUnderMid, scalarToComplexOffset(pinchMidUV, newScale));
-      }
-      pinchDist = dist;
-    }
-  }, { passive: false });
-
-  canvas.addEventListener('touchend', (e) => {
-    if (e.touches.length === 0) { pinchDist = 0; isDragging = false; canvas.classList.remove('dragging'); }
-  });
-
-  setTarget(0);
-  requestAnimationFrame(frame);
+  return { bitLength, pow2, mulPow2, toNum, fromNum, align, parseDec, formatDec, abs };
 })();
+
+// L = log2(height) <-> strings like "1.5e-300"
+function parseHeight(s){ const m = String(s).trim().toLowerCase().match(/^([+]?\d*\.?\d+)(?:e([+-]?\d+))?$/); if (!m) return null; const mant = parseFloat(m[1]); if (!(mant > 0)) return null; return Math.log2(mant) + (m[2] ? parseInt(m[2], 10) : 0) * Math.log2(10); }
+function sci(log10v, d = 3){ const e = Math.floor(log10v + 1e-12); let m = Math.pow(10, log10v - e); if (m >= 9.9995){ m /= 10; return m.toFixed(d) + 'e' + (e + 1); } return m.toFixed(d) + 'e' + e; }
+function heightStr(L){ return sci(L * Math.LOG10E * Math.LN2, 4); }
+
+/* =====================================================================
+   REFERENCE ORBIT (runs in a Web Worker when possible)
+   Perturbation theory: for a pixel at c = C + dc near a reference point C
+   with high-precision orbit Z_n, the pixel orbit z_n = Z_n + d_n obeys
+       d_{n+1} = 2 Z_n d_n + d_n^2 + dc,
+   which involves only small numbers and is safe in GPU float32. Z_n is
+   computed once, exactly, in BigInt fixed point, then rounded to float32.
+   The source of refCoreFactory is also used to build the worker.
+   ===================================================================== */
+function refCoreFactory(){
+  return function* refCore(job){
+    const N = job.maxIter, out = new Float32Array(2 * N); const t0 = Date.now(); let len = N, escaped = false;
+    if (job.mode === 'double'){
+      const cx = job.cx, cy = job.cy; let x = 0, y = 0;
+      for (let n = 0; n < N; n++){
+        out[2*n] = x; out[2*n+1] = y; const x2 = x*x, y2 = y*y;
+        if (x2 + y2 > 4){ len = n + 1; escaped = true; break; }
+        y = 2*x*y + cy; x = x2 - y2 + cx;
+        if ((n & 65535) === 65535) yield n / N;
+      }
+    } else {
+      const P = BigInt(job.P), cx = BigInt(job.cx), cy = BigInt(job.cy), four = 4n << P;
+      const S = P - 50n, INV = 1 / 1125899906842624; let x = 0n, y = 0n;
+      for (let n = 0; n < N; n++){
+        out[2*n] = Number(x >> S) * INV; out[2*n+1] = Number(y >> S) * INV;
+        const x2 = (x*x) >> P, y2 = (y*y) >> P;
+        if (x2 + y2 > four){ len = n + 1; escaped = true; break; }
+        const xy = (x*y) >> P; x = x2 - y2 + cx; y = (xy << 1n) + cy;
+        if ((n & 2047) === 2047) yield n / N;
+      }
+    }
+    return { orbit: out, len, escaped, ms: Date.now() - t0 };
+  };
+}
+const RefEngine = (() => {
+  const workerSrc = 'const refCore=(' + refCoreFactory.toString() + ')();\n' +
+    'onmessage=e=>{const job=e.data,g=refCore(job);let r,last=0;while(!(r=g.next()).done){const t=Date.now();if(t-last>120){postMessage({id:job.id,progress:r.value});last=t}}postMessage({id:job.id,done:true,res:r.value},[r.value.orbit.buffer])};';
+  let url = null, worker = null, job = null, mainGen = null, onDone = null, onProg = null, useWorker = true;
+  try { url = URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })); } catch (e) { useWorker = false; }
+  const localCore = refCoreFactory();
+  function cancel(){ if (worker){ worker.terminate(); worker = null; } mainGen = null; job = null; }
+  function start(j, done, prog){
+    cancel(); job = j; onDone = done; onProg = prog;
+    if (useWorker){
+      try {
+        worker = new Worker(url);
+        worker.onmessage = e => { const m = e.data; if (!job || m.id !== job.id) return; if (m.done){ const jj = job; job = null; worker.terminate(); worker = null; onDone(jj, m.res); } else onProg(m.progress); };
+        worker.onerror = () => { worker && worker.terminate(); worker = null; useWorker = false; const jj = job; job = null; start(jj, done, prog); };
+        worker.postMessage(j); return;
+      } catch (e) { useWorker = false; }
+    }
+    // fallback: run on the main thread in 8 ms slices so the page stays responsive
+    mainGen = localCore(j); const g = mainGen;
+    const step = () => { if (mainGen !== g) return; const t = performance.now(); let r; while (performance.now() - t < 8){ r = g.next(); if (r.done){ const jj = job; job = null; mainGen = null; onDone(jj, r.value); return; } } onProg(r.value); setTimeout(step, 0); };
+    setTimeout(step, 0);
+  }
+  return { start, cancel, busy: () => !!job, current: () => job, usesWorker: () => useWorker };
+})();
+
+/* =====================================================================
+   SHADER MANAGER
+   ===================================================================== */
+const VERT = `#version 300 es
+void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); gl_Position = vec4(p, 0.0, 1.0); }`;
+
+// Per-pixel perturbation iteration. Deltas are kept as d * 2^e: while |delta| is far
+// below float32's range (deep zooms), d is a normal-sized number and e an integer
+// exponent ("scaled mode"); once |delta| > 2^-80 it is stored directly. Pixels are
+// rebased onto the reference (d = z, n = 0) when |z| < |d| or the orbit runs out,
+// which removes perturbation glitches without needing extra reference points.
+const COMPUTE = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uRef; uniform int uRefLen; uniform int uMaxIter;
+uniform vec2 uDcOff; uniform float uStep; uniform int uE0; uniform vec2 uHalf; uniform float uBail;
+out vec4 o;
+vec2 refAt(int n){ return texelFetch(uRef, ivec2(n & 2047, n >> 11), 0).xy; }
+vec2 cm(vec2 a, vec2 b){ return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
+const float BIG = 4294967296.0, INVBIG = 2.3283064365386963e-10;
+void main(){
+  vec2 dc = uDcOff + (gl_FragCoord.xy - uHalf) * uStep;      // pixel offset from reference, in units of 2^uE0
+  int e = uE0; bool scaled = e < -80;
+  vec2 d = vec2(0.0), dcs = dc, dcN = scaled ? vec2(0.0) : dc * exp2(float(e));
+  float fe = exp2(float(e));
+  int n = 0, it = 0; vec2 z = vec2(0.0); float r2 = 0.0; bool esc = false;
+#ifdef DE
+  vec2 dm = vec2(0.0); int dg = uE0;                          // dz/dc * 2^uE0 = dm * 2^dg (extended exponent)
+#endif
+  while (it < uMaxIter){
+    vec2 Z = refAt(n);
+    z = scaled ? Z : Z + d;
+    r2 = dot(z, z);
+    if (r2 > uBail){ esc = true; break; }
+#ifdef DE
+    dm = 2.0 * cm(z, dm) + vec2(exp2(float(uE0 - dg)), 0.0);
+    float mm = max(abs(dm.x), abs(dm.y));
+    if (mm > BIG){ dm *= INVBIG; dg += 32; } else if (mm < INVBIG && mm > 0.0){ dm *= BIG; dg -= 32; }
+#endif
+    if (scaled){
+      d = 2.0 * cm(Z, d) + cm(d, d) * fe + dcs;
+      n++; it++;
+      if (max(abs(d.x), abs(d.y)) > BIG){ d *= INVBIG; dcs *= INVBIG; e += 32; fe = exp2(float(e)); }
+      if (e > -80 || n >= uRefLen - 1){ float k = exp2(float(e)); d *= k; dcN = dcs * k; scaled = false; }
+    } else {
+      if (dot(z, z) < dot(d, d) || n >= uRefLen - 1){ d = z; n = 0; Z = vec2(0.0); }
+      d = cm(2.0 * Z + d, d) + dcN;
+      n++; it++;
+    }
+  }
+  if (!esc){ o = vec4(0.0, 0.0, 0.0, float(it));
+#ifndef FLOATDATA
+    o = vec4(0.0);
+#endif
+    return; }
+  float lz = 0.5 * log2(r2);                                    // log2|z|
+  float mu = float(it) + 1.0 - log2(lz / (0.25 * log2(uBail))); // continuous escape time
+  mu = max(mu, 1e-3);
+  float lde = 0.0, ang = 0.0;
+#ifdef DE
+  // distance estimate |z| ln|z| / |dz/dc|, in pixels, as log2
+  lde = lz + log2(lz * 0.6931472) - 0.5 * log2(dot(dm, dm)) - log2(uStep) - float(dg);
+  vec2 u = cm(z, vec2(dm.x, -dm.y)); ang = atan(u.y, u.x);
+#endif
+#ifdef FLOATDATA
+  o = vec4(mu, lde, ang, float(it));
+#else
+  float v = min(floor(mu * 64.0), 16777215.0);
+  float r = floor(v / 65536.0), g = floor((v - r * 65536.0) / 256.0), b = v - r * 65536.0 - g * 256.0;
+  o = vec4(r / 255.0, g / 255.0, b / 255.0, clamp((lde + 16.0) / 32.0, 0.0, 1.0));
+#endif
+}`;
+
+const COMPOSITE = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uL0, uL1, uLut;
+uniform vec4 uX0, uX1; uniform vec3 uS0, uS1;
+uniform int uMap; uniform float uDensity, uOffset, uDE, uLight, uLightAng; uniform vec3 uInterior, uBg;
+out vec4 o;
+vec4 decode(vec4 v){
+#ifdef FLOATDATA
+  return v;
+#else
+  return vec4((v.r * 16711680.0 + v.g * 65280.0 + v.b * 255.0) / 64.0, v.a * 32.0 - 16.0, 0.0, 0.0);
+#endif
+}
+vec3 colorOf(vec4 raw){
+  vec4 d = decode(raw);
+  if (d.x <= 0.0) return uInterior;
+  float t = uMap == 0 ? d.x * 0.02 : (uMap == 1 ? sqrt(d.x) * 0.18 : log2(d.x + 1.0) * 0.45);
+  vec3 c = texture(uLut, vec2(t * uDensity + uOffset, 0.5)).rgb;
+  if (uDE > 0.0){ float k = smoothstep(-3.0, 2.5, d.y); c *= mix(1.0, 0.1 + 0.9 * k, uDE); }
+#ifdef FLOATDATA
+  if (uLight > 0.0){ vec2 nn = vec2(cos(d.z), sin(d.z)); vec2 l = vec2(cos(uLightAng), sin(uLightAng)); float s = (dot(nn, l) + 1.4) / 2.4; c *= mix(1.0, 0.3 + 1.0 * s, uLight); }
+#endif
+  return c;
+}
+vec4 layer(sampler2D tex, vec4 X, vec3 S, vec2 q){
+  if (X.w < 0.5) return vec4(0.0);
+  vec2 t = q * X.x + X.yz;
+  if (t.x < 0.0 || t.y < 0.0 || t.x >= S.x || t.y >= S.y || t.y < S.z) return vec4(0.0);
+  ivec2 mx = ivec2(S.xy) - 1;
+  if (X.x > 1.4){
+    int k = X.x > 2.5 ? 3 : 2; vec3 acc = vec3(0.0);
+    for (int j = 0; j < 3; j++){ if (j >= k) break; for (int i = 0; i < 3; i++){ if (i >= k) break;
+      vec2 p = t + (vec2(float(i), float(j)) + 0.5 - 0.5 * float(k)) * (X.x / float(k));
+      acc += colorOf(texelFetch(tex, clamp(ivec2(p), ivec2(0), mx), 0)); } }
+    return vec4(acc / float(k * k), 1.0);
+  }
+  if (X.x < 0.95){
+    vec2 p = t - 0.5; vec2 f = fract(p); ivec2 i0 = ivec2(floor(p));
+    vec3 a = colorOf(texelFetch(tex, clamp(i0, ivec2(0), mx), 0));
+    vec3 b = colorOf(texelFetch(tex, clamp(i0 + ivec2(1, 0), ivec2(0), mx), 0));
+    vec3 c = colorOf(texelFetch(tex, clamp(i0 + ivec2(0, 1), ivec2(0), mx), 0));
+    vec3 d = colorOf(texelFetch(tex, clamp(i0 + ivec2(1, 1), ivec2(0), mx), 0));
+    return vec4(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 1.0);
+  }
+  return vec4(colorOf(texelFetch(tex, clamp(ivec2(t), ivec2(0), mx), 0)), 1.0);
+}
+void main(){
+  vec2 q = gl_FragCoord.xy;
+  vec4 a = layer(uL0, uX0, uS0, q);
+  if (a.w < 0.5) a = layer(uL1, uX1, uS1, q);
+  o = vec4(a.w > 0.5 ? a.rgb : uBg, 1.0);
+}`;
+
+const Shaders = (gl, floatData) => {
+  const cache = new Map();
+  function compile(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()){ const log = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error('Shader compile failed: ' + log); } return s; }
+  function program(key, fragSrc, defines){
+    if (cache.has(key)) return cache.get(key);
+    const head = defines.map(d => '#define ' + d).join('\n') + '\n';
+    const fs = fragSrc.replace('#version 300 es\n', '#version 300 es\n' + head);
+    const p = gl.createProgram(); gl.attachShader(p, compile(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('Program link failed: ' + gl.getProgramInfoLog(p));
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++){ const info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
+    const rec = { p, u }; cache.set(key, rec); return rec;
+  }
+  const fd = floatData ? ['FLOATDATA'] : [];
+  return {
+    compute: de => program('c' + (de ? 1 : 0), COMPUTE, de ? ['DE', ...fd] : fd),
+    composite: () => program('composite', COMPOSITE, fd),
+    reset: () => cache.clear()
+  };
+};
+
+/* =====================================================================
+   COLOUR ENGINE: palettes baked into a 1024×1 lookup texture (repeat)
+   ===================================================================== */
+const PALETTES = [
+  { id: 'classic', name: 'Classic', stops: ['#000764', '#206bcb', '#edffff', '#ffaa00', '#000200', '#000764'] },
+  { id: 'electric', name: 'Electric blue', stops: ['#01020a', '#06164a', '#1546c8', '#3fa0ff', '#c9f4ff', '#ffffff', '#5fc4ff', '#0e2f8f', '#01020a'] },
+  { id: 'inferno', name: 'Inferno', stops: ['#000004', '#1b0c41', '#4a0c6b', '#781c6d', '#a52c60', '#cf4446', '#ed6925', '#fb9b06', '#f7d13d', '#fcffa4', '#000004'] },
+  { id: 'neon', name: 'Neon', stops: ['#06000f', '#ff2bd6', '#1a0033', '#00f0ff', '#02101a', '#b6ff3b', '#10002a', '#06000f'] },
+  { id: 'cosmic', name: 'Cosmic', stops: ['#000000', '#0b1033', '#23195e', '#5d2a8c', '#c2408f', '#ff8a6b', '#ffe3b0', '#7ae0ff', '#173a7a', '#000000'] },
+  { id: 'rainbow', name: 'Rainbow', stops: ['#ff004d', '#ff8a00', '#ffe600', '#3dff6e', '#00d9ff', '#3f5bff', '#c43dff', '#ff004d'] },
+  { id: 'mono', name: 'Monochrome', stops: ['#000000', '#f4f4f4', '#000000'] },
+  { id: 'plasma', name: 'Plasma', stops: ['#0d0887', '#4c02a1', '#7e03a8', '#a92395', '#cc4778', '#e56b5d', '#f89441', '#fdc328', '#f0f921', '#0d0887'] },
+  { id: 'custom', name: 'Custom gradient', stops: null }
+];
+const ColorEngine = (() => {
+  const W = 1024, px = new Uint8Array(W * 4);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  // interpolate in linear light, write sRGB
+  const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const srgb = c => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
+  function bake(stops){
+    const cs = stops.map(s => hex(s).map(lin)); const n = cs.length - 1;
+    for (let i = 0; i < W; i++){ const t = i / W * n, k = Math.min(n - 1, Math.floor(t)), f = t - k; const s = f * f * (3 - 2 * f);
+      for (let j = 0; j < 3; j++) px[i * 4 + j] = srgb(cs[k][j] + (cs[k + 1][j] - cs[k][j]) * s); px[i * 4 + 3] = 255; }
+    return px;
+  }
+  function css(stops){ return 'linear-gradient(90deg,' + stops.join(',') + ')'; }
+  return { bake, css, W, hex };
+})();
+
+/* =====================================================================
+   PRESETS (coordinates of nuclei and Misiurewicz points were solved by
+   Newton's method in 1300-bit arithmetic; see the Engine notes)
+   ===================================================================== */
+const PRESETS = [
+  { name: 'Main cardioid', re: '-0.7', im: '0', h: '2.7', it: 'auto' },
+  { name: 'Seahorse valley', re: '-0.7453', im: '0.1127', h: '0.0065', it: 'auto' },
+  { name: 'Elephant valley', re: '0.2955', im: '0.0170', h: '0.032', it: 'auto' },
+  { name: 'Double spiral', re: '-0.7454294', im: '0.1130089', h: '0.00026', it: 'auto' },
+  { name: 'Mini Mandelbrot (period 3)', re: '-1.754877666246692760049508896358528691894606617772793143670', im: '0', h: '0.06', it: 'auto' },
+  { name: 'Filament minibrot', re: '-0.1592', im: '1.0317', h: '0.03', it: 'auto' },
+  { name: 'Antenna, Misiurewicz M3,1', re: '-1.5436890126920763615708559718017479865252', im: '0', h: '1e-9', it: 'auto' },
+  { name: 'Seahorse minibrot · 10^-15', re: '-0.7436438870371588707780645434', im: '0.1318259042053122928210973548', h: '3.2e-15', it: 'auto', it0: 12000 },
+  { name: 'Deep spiral · 10^-100', re: '-0.77661059259970185656403950255299474932817032143986600096924365785204686090459870878696142803205041429132937443851811918717130', im: '0.13460896167502816605673727023305780954118749622040361733997923275543996926182434686374673753720867571346542156176411558667716', h: '4e-100', it: 'auto', it0: 16000 },
+  { name: 'Three-arm branch · 10^-300', re: '-0.1010963638456221610257854457386225654638054428262534838769311776607808407404705842748212198105167790334045319085567411939715461442609118823557039076803016157584181434354544823068106664029419378267411891607819526448995396995334466823393126699009817557150425206538866991861344333961600610562775385144259609560703568221643279956', im: '0.9562865108091415007710960577299774358098333365105291700343143215005246590657167325269784107873398072043444724926469284366752406567465722656200815719741551313831228054884443810571677870203738395055477279309548311953190385170024877917670113105649462054553485859930615004427397447762045980085973915977603864276670744042253335354', h: '3e-300', it: 'auto', it0: 5000 }
+];
+
+/* =====================================================================
+   APP: renderer + navigation + UI
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const canvas = $('gl');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MIN_L = -3330, MAX_L = 3.5, L0 = Math.log2(2.7);   // ~1e-1002 to 11 units tall
+const store = { get(k, d){ try { const v = localStorage.getItem('infinite.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v){ try { localStorage.setItem('infinite.' + k, JSON.stringify(v)); } catch (e) {} } };
+
+function fail(msg){ $('fallback').hidden = false; if (msg) $('fallbackMsg').textContent = msg; }
+let gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+if (!gl){ fail(); }
+else {
+
+/* ---------- state ---------- */
+const view = { cx: 0n, cy: 0n, PC: 128, L: L0 };     // centre (fixed point, PC fractional bits), L = log2(view height)
+let viewSeq = 1, paramSeq = 1, lastChange = 0;
+const params = {
+  maxIter: 512, autoIter: true, bailExp: 16, de: true, deStr: 0.55, light: 0.35, lightAng: 45,
+  quality: 1, palette: 'classic', map: 0, density: 0, offset: 0, cycle: 0, interior: '#000000',
+  custom: ['#05010f', '#3b1a8f', '#ff5ec4', '#ffe9a8', '#1bd6ff']
+};
+Object.assign(params, store.get('params', {}));
+let colorDirty = true, compDirty = true, cyclePhase = 0;
+
+function ensurePC(){ const need = Math.ceil(-view.L) + 96; if (need > view.PC){ const np = Math.ceil(need / 64) * 64; view.cx = Fixed.align(view.cx, view.PC, np); view.cy = Fixed.align(view.cy, view.PC, np); view.PC = np; } }
+function touchView(){ viewSeq++; lastChange = performance.now(); compDirty = true; urlDirty = true; wake(); }
+function addScaled(which, x, L){ if (!x) return; const li = Math.floor(L); const d = Fixed.fromNum(x * Fixed.pow2(L - li), li + view.PC); if (which === 0) view.cx += d; else view.cy += d; }
+function setView(re, im, L){ view.L = Math.min(MAX_L, Math.max(MIN_L, L)); view.PC = Math.max(128, Math.ceil((Math.ceil(-view.L) + 96) / 64) * 64); view.cx = Fixed.parseDec(re, view.PC) ?? 0n; view.cy = Fixed.parseDec(im, view.PC) ?? 0n; ensurePC(); touchView(); }
+
+/* ---------- GL resources ---------- */
+let floatData, sh, vao, refTex, lutTex, preview, full, canvasW = 1, canvasH = 1, cssW = 1, cssH = 1, maxTex;
+const ref = { cur: null, job: null, progress: 0, pad: null };
+let readBuf = null;
+
+function makeLayer(w, h){
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  if (floatData) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w, h); else gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+  const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex, fbo, tw: w, th: h, w, h, view: null, seq: 0, pseq: 0, done: 0, ok };
+}
+function freeLayer(l){ if (!l) return; gl.deleteTexture(l.tex); gl.deleteFramebuffer(l.fbo); }
+
+function initGL(){
+  floatData = !!gl.getExtension('EXT_color_buffer_float');
+  sh = Shaders(gl, floatData);
+  maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  vao = gl.createVertexArray();
+  refTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, refTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  lutTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, lutTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  try { sh.compute(params.de); sh.composite(); }
+  catch (e) {
+    if (floatData){ floatData = false; sh = Shaders(gl, false); try { sh.compute(params.de); sh.composite(); } catch (e2) { fail('The GPU rejected the fractal shader: ' + e2.message); throw e2; } }
+    else { fail('The GPU rejected the fractal shader: ' + e.message); throw e; }
+  }
+  preview = { front: null, back: null, inflight: null, scale: 0.25 };
+  full = { layer: null, inflight: null, rows: 16 };
+  ref.cur = null; colorDirty = true;
+  resize(true);
+}
+
+/* ---------- sizing: device pixel ratio capped at 2, full layer scaled by quality ---------- */
+function resize(force){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cssW = Math.max(1, canvas.clientWidth); cssH = Math.max(1, canvas.clientHeight);
+  const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr));
+  if (!force && w === canvasW && h === canvasH && full.layer && full.q === params.quality) return;
+  canvasW = canvas.width = w; canvasH = canvas.height = h;
+  let q = params.quality; const cap = Math.min(maxTex, 8192);
+  while ((w * q > cap || h * q > cap || w * h * q * q > 16.8e6) && q > 0.5) q *= 0.75;
+  freeLayer(full.layer); freeLayer(preview.front); freeLayer(preview.back);
+  full.layer = makeLayer(Math.max(1, Math.round(w * q)), Math.max(1, Math.round(h * q))); full.q = params.quality; full.inflight = null;
+  const pw = Math.ceil(w / 2), ph = Math.ceil(h / 2);
+  preview.front = makeLayer(pw, ph); preview.back = makeLayer(pw, ph); preview.inflight = null;
+  if (!full.layer.ok || !preview.front.ok){
+    if (floatData){ floatData = false; sh = Shaders(gl, false); return resize(true); }
+    fail('Could not allocate GPU render targets on this device.');
+  }
+  readBuf = null; compDirty = true; wake();
+}
+
+/* ---------- view-dependent uniforms ---------- */
+function pixelGeom(v, h){ const lp = v.L - Math.log2(h); const e0 = Math.floor(lp); return { lp, e0, step: Math.pow(2, lp - e0) }; }
+function refOffset(v, e0){ // (centre - reference) / 2^e0, as Numbers
+  const R = ref.cur; const Q = Math.max(v.PC, R.P);
+  const dx = Fixed.align(v.cx, v.PC, Q) - Fixed.align(R.cx, R.P, Q), dy = Fixed.align(v.cy, v.PC, Q) - Fixed.align(R.cy, R.P, Q);
+  return [Fixed.toNum(dx, Q + e0), Fixed.toNum(dy, Q + e0)];
+}
+function refUsable(v){
+  const R = ref.cur; if (!R) return false;
+  if (R.mode === 'double' ? -v.L > 40 : R.P < -v.L + 24) return false;
+  const g = pixelGeom(v, canvasH); const o = refOffset(v, g.e0); return Math.hypot(o[0], o[1]) < 2097152;
+}
+
+/* ---------- reference orbit management ---------- */
+function wantRef(){
+  const R = ref.cur, mi = params.maxIter;
+  if (!R) return 'none';
+  if (R.mode === 'double' ? -view.L > 30 : R.P < -view.L + 48) return 'precision';
+  const g = pixelGeom(view, canvasH); const o = refOffset(view, g.e0);
+  if (Math.hypot(o[0], o[1]) > 4 * Math.max(canvasW, canvasH)) return 'distance';
+  if (mi > R.maxIter && !R.escaped) return 'length';
+  return null;
+}
+let refSeq = 0;
+function requestRef(){
+  const mi = params.maxIter, deep = -view.L > 30;
+  const job = { id: ++refSeq, maxIter: mi };
+  if (!deep){ const cx = Fixed.toNum(view.cx, view.PC), cy = Fixed.toNum(view.cy, view.PC); Object.assign(job, { mode: 'double', cx, cy, P: 1100, bx: Fixed.fromNum(cx, 1100), by: Fixed.fromNum(cy, 1100) }); }
+  else { const P = Math.ceil((Math.ceil(-view.L) + 128) / 32) * 32; const bx = Fixed.align(view.cx, view.PC, P), by = Fixed.align(view.cy, view.PC, P); Object.assign(job, { mode: 'big', P, cx: bx.toString(), cy: by.toString(), bx, by }); }
+  const send = { id: job.id, mode: job.mode, maxIter: job.maxIter, P: job.P, cx: job.cx, cy: job.cy };
+  ref.job = job; ref.progress = 0;
+  RefEngine.start(send, (j, res) => {
+    if (!ref.job || j.id !== ref.job.id) return;
+    uploadRef(res); ref.cur = { mode: job.mode, P: job.P, cx: job.bx, cy: job.by, len: res.len, escaped: res.escaped, maxIter: job.maxIter, ms: res.ms };
+    ref.job = null; compDirty = true; wake();
+  }, p => { ref.progress = p; });
+}
+function uploadRef(res){
+  const len = Math.max(1, res.len), rows = Math.ceil(len / 2048), need = rows * 2048 * 2;
+  if (!ref.pad || ref.pad.length < need) ref.pad = new Float32Array(Math.max(need, 4096 * 2));
+  ref.pad.set(res.orbit.subarray(0, len * 2)); ref.pad.fill(0, len * 2, need);
+  gl.bindTexture(gl.TEXTURE_2D, refTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 2048, rows, 0, gl.RG, gl.FLOAT, ref.pad, 0);
+}
+function manageRef(){
+  const why = wantRef();
+  if (ref.job){ // drop a job that will be useless on arrival
+    const j = ref.job; const stale = j.mode === 'double' ? -view.L > 40 : j.P < -view.L + 24;
+    if (stale){ RefEngine.cancel(); ref.job = null; } else return;
+  }
+  if (why) requestRef();
+}
+
+/* ---------- GPU passes ---------- */
+const fences = [];
+function issueFence(kind, extra){ const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); const f = { s, kind, t0: performance.now(), ...extra }; fences.push(f); return f; }
+function computePass(layer, v, x, y, w, h){
+  const p = sh.compute(params.de); gl.useProgram(p.p); gl.bindVertexArray(vao);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo); gl.viewport(0, 0, layer.tw, layer.th);
+  gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, w, h);
+  const g = pixelGeom(v, layer.h); const o = refOffset(v, g.e0);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, refTex); gl.uniform1i(p.u.uRef, 0);
+  gl.uniform1i(p.u.uRefLen, ref.cur.len); gl.uniform1i(p.u.uMaxIter, params.maxIter);
+  gl.uniform2f(p.u.uDcOff, o[0], o[1]); gl.uniform1f(p.u.uStep, g.step); gl.uniform1i(p.u.uE0, g.e0);
+  gl.uniform2f(p.u.uHalf, layer.w / 2, layer.h / 2); gl.uniform1f(p.u.uBail, Math.pow(2, 2 * params.bailExp));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+const snapView = () => ({ cx: view.cx, cy: view.cy, PC: view.PC, L: view.L });
+function issuePreview(){
+  const b = preview.back; const s = preview.scale;
+  b.w = Math.max(8, Math.min(b.tw, Math.round(canvasW * s))); b.h = Math.max(8, Math.min(b.th, Math.round(canvasH * s)));
+  b.view = snapView(); b.seq = viewSeq; b.pseq = paramSeq; b.done = b.h;
+  computePass(b, b.view, 0, 0, b.w, b.h);
+  preview.inflight = issueFence('preview', { px: b.w * b.h });
+}
+function issueStrip(){
+  const l = full.layer; const rows = Math.max(1, Math.min(l.h - l.done, Math.round(full.rows)));
+  const y0 = l.h - l.done - rows;
+  computePass(l, l.view, 0, y0, l.w, rows);
+  full.inflight = issueFence('strip', { rows });
+}
+let lastGpuMs = 0, frameMs = 16.7;
+function pollFences(now){
+  for (let i = fences.length - 1; i >= 0; i--){
+    const f = fences[i]; const st = gl.clientWaitSync(f.s, 0, 0);
+    if (st === gl.TIMEOUT_EXPIRED) continue;
+    gl.deleteSync(f.s); fences.splice(i, 1);
+    // Fences can only be polled once per frame, so elapsed time is quantised to frames.
+    // Pace by "did the pass finish by the next frame?": grow if yes, shrink in proportion if not.
+    const el = Math.max(1, now - f.t0), frames = el / Math.max(8, frameMs); lastGpuMs = el;
+    if (f.kind === 'preview'){
+      const t = preview.front; preview.front = preview.back; preview.back = t; preview.inflight = null;
+      const k = frames <= 1.35 ? 1.18 : Math.max(0.35, 1.2 / frames);
+      preview.scale = Math.max(1 / 24, Math.min(0.5, preview.scale * Math.sqrt(k)));
+      if (params.autoIter && floatData) autoIterate(preview.front);
+      compDirty = true;
+    } else if (f.kind === 'strip'){
+      full.layer.done += f.rows; full.inflight = null;
+      const k = frames <= 2.3 ? 1.6 : Math.max(0.3, 2 / frames);
+      full.rows = Math.max(1, Math.min(full.layer.h, f.rows * k));
+      compDirty = true;
+    }
+  }
+}
+
+/* ---------- automatic iteration scaling ----------
+   Escape times near the boundary are unbounded, so "raise until nothing escapes late" never
+   converges. Instead: a depth-based ceiling, raised only while a sizeable share of pixels
+   (0.4%) escape in the top half of the budget, and lowered whenever no pixel needs it. */
+function depthIter(L){ const d = Math.max(0, L0 - L); return Math.round(400 * Math.pow(1 + d / 12, 1.45)); }
+let lastAuto = 0;
+function autoIterate(layer){
+  const now = performance.now(); if (now - lastAuto < 180) return;
+  if (layer.pseq !== paramSeq) return;
+  const n = layer.w * layer.h; if (!readBuf || readBuf.length < n * 4) readBuf = new Float32Array(layer.tw * layer.th * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo); gl.readPixels(0, 0, layer.w, layer.h, gl.RGBA, gl.FLOAT, readBuf); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const N = params.maxIter; let top = 0, hi = 0, esc = 0;
+  for (let i = 0; i < n; i++){ if (readBuf[i * 4] > 0){ esc++; const it = readBuf[i * 4 + 3]; if (it > hi) hi = it; if (it > N * 0.5) top++; } }
+  const ceil = Math.min(1e6, depthIter(layer.view.L) * 8);
+  let next = N;
+  if (esc && top / n > 0.004 && N < ceil) next = Math.min(ceil, Math.ceil(N * 1.6));
+  else if (esc && hi < N * 0.22) next = Math.max(256, Math.ceil(hi * 2.6));
+  else if (N > ceil) next = ceil;
+  if (next !== N && Math.abs(next - N) / N > 0.08){ lastAuto = now; setIter(next, false); }
+}
+
+/* ---------- compositing ---------- */
+function layerXform(l, out){
+  if (!l || !l.view || !l.seq){ out[3] = 0; return; }
+  const v = l.view; const lpl = v.L - Math.log2(l.h), lpc = view.L - Math.log2(canvasH);
+  const s = Math.pow(2, lpc - lpl);
+  if (!(s > 1e-6 && s < 1e6)){ out[3] = 0; return; }
+  const Q = Math.max(v.PC, view.PC); const fl = Math.floor(lpl);
+  const dx = Fixed.align(view.cx, view.PC, Q) - Fixed.align(v.cx, v.PC, Q), dy = Fixed.align(view.cy, view.PC, Q) - Fixed.align(v.cy, v.PC, Q);
+  const k = Math.pow(2, -(lpl - fl)); const ox = Fixed.toNum(dx, Q + fl) * k, oy = Fixed.toNum(dy, Q + fl) * k;
+  if (!(Math.abs(ox) < 1e7 && Math.abs(oy) < 1e7)){ out[3] = 0; return; }
+  out[0] = s; out[1] = -canvasW / 2 * s + ox + l.w / 2; out[2] = -canvasH / 2 * s + oy + l.h / 2; out[3] = 1;
+}
+const X0 = new Float32Array(4), X1 = new Float32Array(4);
+let lutStops = null;
+function bakeLut(){
+  const pal = PALETTES.find(p => p.id === params.palette) || PALETTES[0];
+  lutStops = pal.stops || [...params.custom, params.custom[0]];
+  gl.bindTexture(gl.TEXTURE_2D, lutTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, ColorEngine.W, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, ColorEngine.bake(lutStops));
+  $('swatch').style.background = ColorEngine.css(lutStops);
+}
+function composite(){
+  if (colorDirty){ bakeLut(); colorDirty = false; }
+  // primary layer = most recent view; at equal recency prefer the full-resolution one
+  const F = full.layer, Pv = preview.front;
+  const fValid = F && F.seq && F.pseq === paramSeq, pValid = Pv && Pv.seq && Pv.pseq === paramSeq;
+  let A = null, B = null;
+  if (fValid && pValid){ if (F.seq >= Pv.seq){ A = F; B = Pv; } else { A = Pv; B = F; } }
+  else if (fValid) A = F; else if (pValid) A = Pv;
+  else { A = Pv && Pv.seq ? Pv : null; B = F && F.seq ? F : null; }
+  layerXform(A, X0); layerXform(B, X1);
+  const p = sh.composite(); gl.useProgram(p.p); gl.bindVertexArray(vao);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvasW, canvasH);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A ? A.tex : lutTex); gl.uniform1i(p.u.uL0, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B ? B.tex : lutTex); gl.uniform1i(p.u.uL1, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, lutTex); gl.uniform1i(p.u.uLut, 2);
+  gl.uniform4fv(p.u.uX0, X0); gl.uniform4fv(p.u.uX1, X1);
+  gl.uniform3f(p.u.uS0, A ? A.w : 1, A ? A.h : 1, A ? A.h - A.done : 0); gl.uniform3f(p.u.uS1, B ? B.w : 1, B ? B.h : 1, B ? B.h - B.done : 0);
+  gl.uniform1i(p.u.uMap, params.map | 0); gl.uniform1f(p.u.uDensity, Math.pow(2, params.density)); gl.uniform1f(p.u.uOffset, params.offset + cyclePhase);
+  gl.uniform1f(p.u.uDE, params.de ? params.deStr : 0); if (p.u.uLight) gl.uniform1f(p.u.uLight, params.de ? params.light : 0); if (p.u.uLightAng) gl.uniform1f(p.u.uLightAng, params.lightAng * Math.PI / 180);
+  const ic = ColorEngine.hex(params.interior); gl.uniform3f(p.u.uInterior, ic[0] / 255, ic[1] / 255, ic[2] / 255); gl.uniform3f(p.u.uBg, 0.012, 0.016, 0.027);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  frames++;
+}
+
+/* ---------- main loop: runs only while there is something to do ---------- */
+let rafId = 0, lastT = 0, frames = 0, fpsT = 0, fps = 0, urlDirty = false, urlT = 0, capture = null, hudT = 0;
+const zoomAnim = { pending: 0, ax: 0, ay: 0 };
+const pointers = new Map(); let dragging = false;
+function wake(){ if (!rafId) rafId = requestAnimationFrame(frame); }
+function fullComplete(){ const l = full.layer; return l && l.seq === viewSeq && l.pseq === paramSeq && l.done >= l.h; }
+function frame(now){
+  rafId = 0; const dt = lastT ? Math.min(100, now - lastT) : 16.7; lastT = now; frameMs = frameMs * 0.9 + dt * 0.1;
+  if (gl.isContextLost()) return;
+  // smooth logarithmic zoom toward the anchor
+  if (zoomAnim.pending){
+    let step = reduceMotion ? zoomAnim.pending : zoomAnim.pending * (1 - Math.exp(-dt / 85));
+    if (Math.abs(zoomAnim.pending - step) < 2e-4) step = zoomAnim.pending;
+    zoomAnim.pending -= step; zoomAt(zoomAnim.ax, zoomAnim.ay, step);
+  }
+  manageRef();
+  pollFences(now);
+  const moving = zoomAnim.pending !== 0 || dragging || now - lastChange < 130;
+  const usable = refUsable(view);
+  if (usable){
+    const pf = preview.front, pb = preview.inflight;
+    if (!preview.inflight && !full.inflight && (!pf || pf.seq !== viewSeq || pf.pseq !== paramSeq)) issuePreview();
+    else if (!moving && !preview.inflight){
+      const l = full.layer;
+      if (l.seq !== viewSeq || l.pseq !== paramSeq){ if (!full.inflight){ l.view = snapView(); l.seq = viewSeq; l.pseq = paramSeq; l.done = 0; full.rows = Math.max(4, full.rows * 0.5); } }
+      if (l.seq === viewSeq && l.done < l.h && !full.inflight) issueStrip();
+    }
+  }
+  if (params.cycle){ cyclePhase = (cyclePhase + params.cycle * dt * 0.00012) % 1; compDirty = true; }
+  if (compDirty){ composite(); compDirty = false; if (capture && fullComplete()){ const cb = capture; capture = null; cb(); } }
+  // FPS: frames actually presented during the last second
+  if (now - fpsT > 1000){ fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; }
+  if (now - hudT > 150){ hudT = now; updateHud(usable, moving); }
+  if (urlDirty && !moving && now - urlT > 500){ urlT = now; urlDirty = false; writeUrl(); }
+  const busy = zoomAnim.pending || dragging || fences.length || ref.job || params.cycle || !fullComplete() || moving || urlDirty || capture;
+  if (busy) wake(); else { fps = 0; updateHud(usable, false); }
+}
+
+/* ---------- navigation controller ---------- */
+function zoomAt(ax, ay, dL){ // keep the complex point under (ax, ay) (CSS px) fixed
+  const nl = Math.min(MAX_L, Math.max(MIN_L, view.L + dL)); dL = nl - view.L; if (!dL) return;
+  const ox = (ax - cssW / 2) / cssH, oy = -(ay - cssH / 2) / cssH, f = 1 - Math.pow(2, dL);
+  addScaled(0, ox * f, view.L); addScaled(1, oy * f, view.L);
+  view.L = nl; ensurePC(); touchView();
+}
+function pan(dx, dy){ addScaled(0, -dx / cssH, view.L); addScaled(1, dy / cssH, view.L); touchView(); }
+function animZoom(ax, ay, dL){ zoomAnim.ax = ax; zoomAnim.ay = ay; zoomAnim.pending += dL; wake(); }
+canvas.addEventListener('wheel', e => {
+  e.preventDefault(); let d = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1);
+  const k = e.ctrlKey ? 0.011 : 0.0022; d = Math.max(-260, Math.min(260, d));
+  animZoom(e.clientX, e.clientY, d * k);
+}, { passive: false });
+let lastTap = 0, tapX = 0, tapY = 0, downX = 0, downY = 0, pinch = null;
+canvas.addEventListener('pointerdown', e => {
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {} pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1){ dragging = true; downX = e.clientX; downY = e.clientY; canvas.classList.add('drag'); zoomAnim.pending = 0; }
+  if (pointers.size === 2){ const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
+  wake();
+});
+canvas.addEventListener('pointermove', e => {
+  const p = pointers.get(e.pointerId); if (!p) return;
+  const px = p.x, py = p.y; p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 1 && dragging) pan(p.x - px, p.y - py);
+  else if (pointers.size === 2 && pinch){
+    const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    pan(mx - pinch.mx, my - pinch.my); if (d > 4 && pinch.d > 4) zoomAt(mx, my, Math.log2(pinch.d / d));
+    pinch = { d, mx, my };
+  }
+});
+function endPointer(e){
+  if (!pointers.has(e.pointerId)) return; pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size === 0){
+    dragging = false; canvas.classList.remove('drag'); lastChange = performance.now();
+    if (e.type === 'pointerup' && e.pointerType === 'touch' && Math.hypot(e.clientX - downX, e.clientY - downY) < 8){
+      const t = performance.now(); if (t - lastTap < 320 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 30){ animZoom(e.clientX, e.clientY, -2); lastTap = 0; } else { lastTap = t; tapX = e.clientX; tapY = e.clientY; }
+    }
+  } else if (pointers.size === 1){ dragging = true; }
+  wake();
+}
+canvas.addEventListener('pointerup', endPointer); canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('dblclick', e => { e.preventDefault(); animZoom(e.clientX, e.clientY, e.shiftKey ? 2 : -2); });
+window.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const cx = cssW / 2, cy = cssH / 2, k = e.key;
+  if (k === '+' || k === '=') animZoom(cx, cy, -1); else if (k === '-' || k === '_') animZoom(cx, cy, 1);
+  else if (k === 'ArrowLeft') pan(cssW * 0.12, 0); else if (k === 'ArrowRight') pan(-cssW * 0.12, 0);
+  else if (k === 'ArrowUp') pan(0, cssH * 0.12); else if (k === 'ArrowDown') pan(0, -cssH * 0.12);
+  else if (k === 'r' || k === 'R') goPreset(0); else if (k === 'f' || k === 'F') toggleFs();
+  else if (k === 's' || k === 'S') screenshot(); else if (k === 'h' || k === 'H') document.body.classList.toggle('hidden-ui');
+  else if (k === 'Escape') openPanel(false); else return;
+  e.preventDefault();
+});
+
+/* ---------- random exploration: climb toward boundary points with high escape times ---------- */
+function escapeTime(x, y, N){ let zx = 0, zy = 0; for (let i = 0; i < N; i++){ const x2 = zx * zx, y2 = zy * zy; if (x2 + y2 > 4) return i; zy = 2 * zx * zy + y; zx = x2 - y2 + x; } return N; }
+function randomLocation(){
+  let bx = -0.6, by = 0, s = 2.6, N = 300;
+  const depth = 4 + Math.floor(Math.random() * 7);  // 4..10 refinement rounds, each 4–6× deeper
+  for (let r = 0; r < depth; r++){
+    let best = null, bestT = -1;
+    for (let k = 0; k < 160; k++){ const x = bx + (Math.random() - 0.5) * s, y = by + (Math.random() - 0.5) * s; const t = escapeTime(x, y, N); if (t < N && t > bestT){ bestT = t; best = [x, y]; } }
+    if (!best) break; bx = best[0]; by = best[1]; s /= 4 + Math.random() * 2; N = Math.min(6000, Math.round(N * 1.5));
+  }
+  if (!params.autoIter) setIter(Math.max(params.maxIter, N), false);
+  setView(bx.toPrecision(17), by.toPrecision(17), Math.log2(s * 3)); toast('Random location');
+}
+
+/* ---------- UI controller ---------- */
+const iterToSlider = n => Math.log2(n), sliderToIter = v => Math.round(Math.pow(2, v));
+function setIter(n, manual){
+  n = Math.max(64, Math.min(1000000, Math.round(n)));
+  if (manual){ params.autoIter = false; }
+  if (n !== params.maxIter){ params.maxIter = n; paramSeq++; compDirty = true; wake(); }
+  $('iterR').value = iterToSlider(n); $('iterV').textContent = n.toLocaleString('en-US'); $('iterV2').textContent = n.toLocaleString('en-US');
+  $('autoT').setAttribute('aria-pressed', String(params.autoIter)); saveParams();
+}
+let saveT = 0; function saveParams(){ clearTimeout(saveT); saveT = setTimeout(() => store.set('params', params), 400); }
+function toast(msg, ms = 1800){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
+const fmtInt = n => n.toLocaleString('en-US');
+function updateHud(usable, moving){
+  const lz = (L0 - view.L) * Math.LOG10E * Math.LN2;
+  $('zoomv').textContent = lz < 4 ? Math.pow(10, lz).toFixed(lz < 1 ? 2 : 0) + '×' : sci(lz, 2) + '×';
+  const R = ref.cur; const deepExp = pixelGeom(view, canvasH).e0 < -80;
+  const method = !R ? '…' : R.mode === 'double' ? 'float32 + double ref' : (deepExp ? 'float32 ext-exp + ' : 'float32 + ') + R.P + '-bit ref';
+  $('precv').textContent = method;
+  $('fpsv').textContent = moving || fences.length ? (fps ? Math.round(fps) : '…') : 'idle';
+  $('fpsv').classList.toggle('warn', !!fps && fps < 30 && moving);
+  const st = $('status');
+  if (ref.job && !usable){ st.textContent = 'Computing ' + (ref.job.mode === 'big' ? ref.job.P + '-bit ' : '') + 'reference orbit… ' + Math.round(ref.progress * 100) + '%'; st.classList.add('on'); }
+  else if (ref.job && ref.progress > 0.05){ st.textContent = 'Refining reference orbit… ' + Math.round(ref.progress * 100) + '%'; st.classList.add('on'); }
+  else st.classList.remove('on');
+  const l = full.layer; const pr = l && l.seq === viewSeq && l.pseq === paramSeq ? l.done / l.h : 0;
+  const bar = $('prog'); bar.style.width = (pr >= 1 ? 100 : pr * 100) + '%'; bar.style.opacity = pr >= 1 ? '0' : '1';
+  if ($('panel').classList.contains('open')){
+    const digits = Math.max(8, Math.ceil((-view.L + 12) * 0.30103));
+    $('reV').textContent = Fixed.formatDec(view.cx, view.PC, digits); $('imV').textContent = Fixed.formatDec(view.cy, view.PC, digits); $('hV').textContent = heightStr(view.L);
+    $('iMethod').textContent = deepExp ? 'perturbation, extended exponent' : 'perturbation + rebasing';
+    $('iRef').textContent = R ? (R.mode === 'double' ? '53-bit double' : R.P + '-bit integer') + ', ' + fmtInt(R.len) + (R.escaped ? ' (escapes)' : ' it') : 'pending';
+    $('iRefT').textContent = R ? R.ms + ' ms' + (RefEngine.usesWorker() ? ' (worker)' : ' (main)') : '–';
+    $('iPC').textContent = view.PC + ' bits';
+    $('iTgt').textContent = (floatData ? 'RGBA32F' : 'RGBA8 packed') + ' ' + (l ? l.w + '×' + l.h : '');
+    $('iGpu').textContent = lastGpuMs ? Math.round(lastGpuMs) + ' ms (≤ frame resolution)' : '–';
+    $('iProg').textContent = Math.round(pr * 100) + '%';
+  }
+}
+// URL-based view sharing: #re=…&im=…&h=…&it=…&pal=…
+function viewDigits(){ return Math.max(12, Math.ceil((-view.L + 28) * 0.30103)); }   // ~2^-17 of a pixel
+function urlFor(){ const d = viewDigits(); return '#re=' + Fixed.formatDec(view.cx, view.PC, d) + '&im=' + Fixed.formatDec(view.cy, view.PC, d) + '&h=' + heightStr(view.L) + '&it=' + (params.autoIter ? 'auto' : params.maxIter) + '&pal=' + params.palette; }
+function writeUrl(){ try { history.replaceState(null, '', urlFor()); } catch (e) {} }
+function readUrl(){
+  const h = location.hash.slice(1); if (!h) return false; const q = new URLSearchParams(h);
+  const re = q.get('re'), im = q.get('im'), L = parseHeight(q.get('h') || '');
+  if (re == null || im == null || L == null || Fixed.parseDec(re, 64) == null || Fixed.parseDec(im, 64) == null) return false;
+  const it = q.get('it'); if (it && it !== 'auto' && +it > 0){ params.autoIter = false; setIter(+it, true); } else if (it === 'auto'){ params.autoIter = true; setIter(params.maxIter, false); }
+  const pal = q.get('pal'); if (pal && PALETTES.some(p => p.id === pal)) setPalette(pal);
+  setView(re, im, L); return true;
+}
+window.addEventListener('hashchange', () => { if (location.hash.slice(1) !== urlFor().slice(1)) readUrl(); });
+
+function goPreset(i){ const p = PRESETS[i]; if (p.it === 'auto'){ params.autoIter = true; setIter(p.it0 || Math.min(depthIter(parseHeight(p.h)), 20000), false); } else setIter(p.it, true); setView(p.re, p.im, parseHeight(p.h)); $('presetS').value = String(i); }
+function setPalette(id){ params.palette = id; $('palS').value = id; $('palD').value = id; $('gradBox').hidden = id !== 'custom'; colorDirty = true; compDirty = true; saveParams(); wake(); }
+function openPanel(on){ $('panel').classList.toggle('open', on); $('setBtn').setAttribute('aria-expanded', String(on)); if (on) updateHud(true, false); }
+function toggleFs(){ const d = document; if (!d.fullscreenElement && !d.webkitFullscreenElement){ const el = d.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || (() => toast('Fullscreen is not available here'))).call(el); } else (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
+function screenshot(){
+  const go = () => canvas.toBlob(b => { if (!b){ toast('Could not create PNG'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'infinite-' + heightStr(view.L).replace(/\./, '_') + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('PNG saved'); }, 'image/png');
+  capture = go; compDirty = true; if (!fullComplete()) toast('Finishing the full-resolution render…', 2600); wake();
+}
+function renderFavs(){
+  const favs = store.get('favs', []); const ul = $('favs'); ul.textContent = '';
+  favs.forEach((f, i) => { const li = document.createElement('li'); const g = document.createElement('button'); g.className = 'go'; g.textContent = f.name; g.title = f.re + ' ' + f.im;
+    g.onclick = () => { if (f.it === 'auto'){ params.autoIter = true; setIter(params.maxIter, false); } else setIter(f.it, true); if (f.pal) setPalette(f.pal); setView(f.re, f.im, parseHeight(f.h)); };
+    const x = document.createElement('button'); x.className = 'del'; x.setAttribute('aria-label', 'Delete ' + f.name); x.textContent = '×'; x.onclick = () => { favs.splice(i, 1); store.set('favs', favs); renderFavs(); };
+    li.append(g, x); ul.append(li); });
+}
+
+function bindUI(){
+  for (const sel of [$('palS'), $('palD')]) for (const p of PALETTES){ const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.append(o); }
+  PRESETS.forEach((p, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = p.name; $('presetS').append(o); });
+  $('presetS').onchange = e => goPreset(+e.target.value);
+  $('palS').onchange = e => setPalette(e.target.value); $('palD').onchange = e => setPalette(e.target.value);
+  $('iterR').oninput = e => setIter(sliderToIter(+e.target.value), true);
+  $('autoT').onclick = () => { params.autoIter = !params.autoIter; setIter(params.maxIter, false); if (params.autoIter){ paramSeq++; wake(); } };
+  $('zIn').onclick = () => animZoom(cssW / 2, cssH / 2, -1); $('zOut').onclick = () => animZoom(cssW / 2, cssH / 2, 1);
+  $('resetB').onclick = () => goPreset(0); $('randB').onclick = randomLocation; $('shotB').onclick = screenshot; $('fsB').onclick = toggleFs;
+  $('setBtn').onclick = () => openPanel(!$('panel').classList.contains('open')); $('closeP').onclick = () => openPanel(false);
+  $('qualS').value = String(params.quality); $('qualS').onchange = e => { params.quality = +e.target.value; paramSeq++; resize(true); saveParams(); };
+  const rng = (id, out, key, fmt, recompute) => { const r = $(id); r.value = params[key]; const show = () => { $(out).textContent = fmt(+r.value); }; show();
+    r.oninput = () => { params[key] = +r.value; show(); if (recompute){ paramSeq++; } compDirty = true; saveParams(); wake(); }; };
+  rng('deR', 'deV', 'deStr', v => v.toFixed(2)); rng('ltR', 'ltV', 'light', v => v.toFixed(2)); rng('laR', 'laV', 'lightAng', v => v + '°');
+  rng('denR', 'denV', 'density', v => Math.pow(2, v).toFixed(2) + '×'); rng('offR', 'offV', 'offset', v => v.toFixed(2));
+  rng('cycR', 'cycV', 'cycle', v => v ? (v > 0 ? '→ ' : '← ') + Math.abs(v).toFixed(2) : 'off');
+  const sup = n => String(n).split('').map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('');
+  rng('bailR', 'bailV', 'bailExp', v => '2' + sup(v), true);
+  $('mapS').value = String(params.map); $('mapS').onchange = e => { params.map = +e.target.value; compDirty = true; saveParams(); wake(); };
+  const de = $('deT'); const showDe = () => { de.setAttribute('aria-pressed', String(params.de)); de.textContent = params.de ? 'On' : 'Off'; };
+  showDe(); de.onclick = () => { params.de = !params.de; showDe(); paramSeq++; compDirty = true; saveParams(); wake(); };
+  $('inC').value = params.interior; $('inC').oninput = e => { params.interior = e.target.value; compDirty = true; saveParams(); wake(); };
+  [...$('gradBox').querySelectorAll('input')].forEach((inp, i) => { inp.value = params.custom[i]; inp.oninput = () => { params.custom[i] = inp.value; colorDirty = true; compDirty = true; saveParams(); wake(); }; });
+  $('copyB').onclick = () => { const u = location.href.split('#')[0] + urlFor(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Link copied'), () => { writeUrl(); toast('Link is in the address bar'); }); };
+  $('saveFavB').onclick = () => { const favs = store.get('favs', []); const d = viewDigits(); const lz = (L0 - view.L) * Math.LOG10E * Math.LN2;
+    favs.unshift({ name: 'View ' + (favs.length + 1) + ' · ' + (lz < 4 ? Math.pow(10, lz).toFixed(0) : sci(lz, 1)) + '×', re: Fixed.formatDec(view.cx, view.PC, d), im: Fixed.formatDec(view.cy, view.PC, d), h: heightStr(view.L), it: params.autoIter ? 'auto' : params.maxIter, pal: params.palette });
+    store.set('favs', favs.slice(0, 40)); renderFavs(); toast('Saved to favourites'); };
+  if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) $('fsB').hidden = true;
+  renderFavs(); setPalette(params.palette); setIter(params.maxIter, false);
+}
+
+/* ---------- lifecycle ---------- */
+let resizeT = 0;
+new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(() => { resize(false); compDirty = true; wake(); }, 60); }).observe(canvas);
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ lastT = 0; wake(); } });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); RefEngine.cancel(); ref.job = null; fences.length = 0; toast('GPU context lost, waiting to restore…', 4000); });
+canvas.addEventListener('webglcontextrestored', () => { initGL(); requestRef(); paramSeq++; viewSeq++; wake(); });
+
+try {
+  initGL(); bindUI();
+  if (!readUrl()) goPreset(0);
+  wake();
+} catch (e) { console.error(e); if ($('fallback').hidden) fail('INFINITE could not start: ' + e.message); }
+
+// test and debugging hooks
+window.INFINITE = {
+  view, params, PRESETS, Fixed, goPreset, setView: (re, im, h) => setView(re, im, parseHeight(String(h))), setIter,
+  state: () => ({ viewSeq, paramSeq, floatData, ref: ref.cur && { mode: ref.cur.mode, P: ref.cur.P, len: ref.cur.len, escaped: ref.cur.escaped, ms: ref.cur.ms }, refBusy: !!ref.job, full: full.layer && { w: full.layer.w, h: full.layer.h, done: full.layer.done, seq: full.layer.seq }, complete: fullComplete(), maxIter: params.maxIter, fps, rows: full.rows, pscale: preview.scale, gpuMs: lastGpuMs, frameMs, fences: fences.length }),
+  idle: () => new Promise(res => { const t = () => fullComplete() && !ref.job && !zoomAnim.pending ? res(true) : setTimeout(t, 50); t(); }),
+  // read the full-resolution data texture (float targets only) for numerical validation
+  readFull(x, y, w, h){ const l = full.layer; const b = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo); gl.readPixels(x, y, w, h, gl.RGBA, gl.FLOAT, b); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return b; },
+  pixelToC(x, y){ const l = full.layer; const g = pixelGeom(l.view, l.h); const v = l.view; const ox = (x + 0.5 - l.w / 2) * g.step, oy = (y + 0.5 - l.h / 2) * g.step; return { P: v.PC, cx: v.cx + Fixed.fromNum(ox, v.PC + g.e0), cy: v.cy + Fixed.fromNum(oy, v.PC + g.e0) }; },
+  snapshot(){ composite(); return canvas.toDataURL('image/png'); },
+  zoomAt, pan
+};
+}
+}
 </script>
 </body>
 </html>
