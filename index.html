@@ -14,6 +14,7 @@
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   color-scheme:dark;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -23,10 +24,16 @@ button{cursor:pointer;background:none;border:0;padding:0}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;cursor:grab;background:var(--bg)}
 #gl.drag{cursor:grabbing}
-.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);box-shadow:0 10px 40px -18px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.04)}
+.glass{background:var(--glass) var(--grain);border:1px solid var(--line);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);box-shadow:0 10px 40px -18px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.04)}
 .ui{transition:opacity .35s ease,transform .35s ease}
 body.hidden-ui .ui{opacity:0;pointer-events:none}
 
+/* large magnification readout */
+.mag{position:fixed;left:max(24px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 80px);z-index:4;pointer-events:none;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.55),0 0 2px rgba(0,0,0,.35)}
+.mag::before{content:'';position:absolute;left:-60px;top:-50px;width:360px;height:220px;z-index:-1;background:radial-gradient(closest-side,rgba(4,6,12,.42),rgba(4,6,12,.18) 55%,transparent);filter:blur(6px);pointer-events:none}
+#magv{font:200 clamp(40px,5.6vw,66px)/.95 -apple-system,"SF Pro Display","Helvetica Neue",var(--sans);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+#magv sup{font-size:.48em;font-weight:400;vertical-align:.95em;margin-left:.05em;letter-spacing:0;color:rgba(255,255,255,.92)}
+#magc{font:500 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.8);margin-top:8px;padding-left:3px;font-variant-numeric:tabular-nums}
 /* top bar */
 .top{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:10px;z-index:5;pointer-events:none}
 .top>*{pointer-events:auto}
@@ -50,7 +57,7 @@ body.hidden-ui .ui{opacity:0;pointer-events:none}
 .dock .sep{width:1px;height:26px;background:var(--line);margin:0 6px;flex:none}
 .dock>*{flex:none}
 .iter{display:flex;align-items:center;gap:10px;padding:0 6px;height:44px}
-.iter label{font-size:11px;color:var(--dim)}
+.iter label{font-size:11px;color:var(--mut);letter-spacing:.02em}
 .iter output{font:12.5px var(--mono);color:var(--acc);min-width:64px;text-align:right;text-shadow:var(--glow)}
 input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:44px;width:130px;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--line2))}
@@ -58,6 +65,7 @@ input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:line
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;margin-top:-6.5px;background:#0b111b;border:2px solid var(--acc);box-shadow:var(--glow)}
 input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#0b111b;border:2px solid var(--acc)}
 .tog{height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line);font-size:11.5px;color:var(--mut);transition:all .2s}
+.iconbtn.on{color:var(--acc);filter:drop-shadow(0 0 6px var(--acc))}
 .tog[aria-pressed=true]{color:#041014;background:var(--acc);border-color:var(--acc);box-shadow:var(--glow)}
 select{height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(8,12,20,.7);padding:0 30px 0 10px;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 15px) 16px,calc(100% - 10px) 16px;background-size:5px 5px;background-repeat:no-repeat;cursor:pointer}
 .dock select{height:44px;border-radius:12px;border-color:transparent;background-color:transparent}
@@ -65,7 +73,7 @@ select{height:36px;border-radius:10px;border:1px solid var(--line);background:rg
 select option{background:#0b111b}
 
 /* settings panel */
-.panel{background:rgba(8,11,18,.86);position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px);width:min(360px,calc(100vw - 24px));border-radius:18px;z-index:6;display:flex;flex-direction:column;transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.panel{background:rgba(8,11,18,.86) var(--grain);position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px);width:min(360px,calc(100vw - 24px));border-radius:18px;z-index:6;display:flex;flex-direction:column;transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
 .panel.open{transform:none;opacity:1;pointer-events:auto}
 .panel header{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 6px 18px}
 .panel header h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.08em;color:var(--mut)}
@@ -84,7 +92,7 @@ select option{background:#0b111b}
 .mono{font:11.5px/1.5 var(--mono);color:var(--mut);word-break:break-all}
 .coord{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;font:11.5px/1.5 var(--mono)}
 .coord b{color:var(--dim);font-weight:400}
-.coord span{color:var(--ink);max-height:4.5em;overflow:hidden;word-break:break-all}
+.coord span{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-variant-numeric:tabular-nums}
 .info{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12px}
 .info b{color:var(--dim);font-weight:400}
 .info span{font-family:var(--mono);font-size:11.5px;text-align:right}
@@ -97,6 +105,15 @@ select option{background:#0b111b}
 .pal:hover{transform:translateY(-1px);border-color:var(--line2)}
 .pal[aria-checked=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),var(--glow)}
 @keyframes palflow{to{background-position:-200% 0}}
+/* arrival: the set rises out of the dark, then the interface settles in around it */
+/* started by the first rendered frame (not page load: shaders may still be compiling) */
+body.arriving:not(.lit) #gl{opacity:0}
+body.instant .ui,body.instant #gl{transition:none!important}
+body:not(.lit):not(.arriving) #gl{visibility:hidden}
+body:not(.lit) .top,body:not(.lit) .mag,body:not(.lit) .dock{opacity:0;translate:0 7px}
+body.arriving #gl{transition:opacity 1.3s cubic-bezier(.25,.6,.2,1)}
+body.arriving .top,body.arriving .mag,body.arriving .dock{transition:opacity .8s cubic-bezier(.2,.7,.2,1),translate .8s cubic-bezier(.2,.7,.2,1)}
+body.arriving .top{transition-delay:.4s} body.arriving .mag{transition-delay:.55s} body.arriving .dock{transition-delay:.7s}
 .favs{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
 .favs li{display:flex;align-items:center;gap:6px}
 .favs li button.go{flex:1;text-align:left;min-height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -104,6 +121,12 @@ select option{background:#0b111b}
 .favs li button.del{width:36px;height:36px;border-radius:9px;color:var(--dim)}
 .favs li button.del:hover{color:#ff8a8a}
 .hint{color:var(--dim);font-size:11.5px;margin:6px 0 0}
+.keys{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;padding:20px 24px 22px;border-radius:18px;min-width:300px}
+.keys h3{margin:0 0 12px;font:600 11px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
+.kgrid{display:grid;grid-template-columns:auto 1fr;gap:9px 18px;align-items:center}
+.kgrid>div{display:contents}
+.kgrid kbd{font:500 11.5px var(--mono);color:var(--ink);padding:3px 8px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.05);justify-self:end;white-space:nowrap}
+.kgrid span{font-size:12.5px;color:var(--mut)}
 .toast{position:fixed;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px);transform:translate(-50%,10px);padding:9px 16px;border-radius:12px;font-size:12.5px;opacity:0;pointer-events:none;transition:all .3s;z-index:7;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .fallback{position:fixed;inset:0;display:grid;place-items:center;padding:24px;z-index:9;background:var(--bg)}
@@ -111,7 +134,7 @@ select option{background:#0b111b}
 .fallback h2{margin:0 0 10px;letter-spacing:.2em;font-size:16px}
 .fallback p{color:var(--mut);margin:0}
 
-body.wall .ui,body.wall .panel,body.wall .status,body.wall .prog{display:none!important}
+body.wall .mag,body.wall .ui,body.wall .panel,body.wall .status,body.wall .prog{display:none!important}
 body.wall #gl{cursor:none}
 body.wall .toast{bottom:24px}
 @media (max-width:760px){
@@ -126,8 +149,9 @@ body.wall .toast{bottom:24px}
   .panel{top:auto;left:10px;right:10px;width:auto;height:min(62vh,560px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 66px);transform:translateY(calc(100% + 90px))}
   .panel.open{transform:none}
 }
+@media (max-width:760px){ .mag{top:calc(max(10px,env(safe-area-inset-top)) + 64px)} #magv{font-size:36px} #magc{display:none} }
 @media (max-width:420px){ .chip{padding:0 10px} .chip small{display:none} }
-@media (prefers-reduced-motion:reduce){ .ui,.panel,.toast,.prog{transition:none} .pal{animation:none} }
+@media (prefers-reduced-motion:reduce){ .ui,.panel,.toast,.prog{transition:none} .pal{animation:none} #gl,.top,.mag,.dock{transition:none} }
 </style>
 </head>
 <body>
@@ -140,13 +164,14 @@ body.wall .toast{bottom:24px}
     <b>INFINITE</b>
   </div>
   <div class="read">
-    <div class="chip glass" title="Magnification relative to the full set"><small>Zoom</small><span class="v" id="zoomv">1×</span></div>
-    <div class="chip glass prec" title="Current numerical method"><small>Precision</small><span id="precv">–</span></div>
+    <div class="chip glass" title="Magnification relative to the full set" hidden><small>Zoom</small><span class="v" id="zoomv">1×</span></div>
+    <div class="chip glass prec" title="Current numerical method" hidden><small>Precision</small><span id="precv">–</span></div>
   </div>
-  <div class="chip glass" id="fps" title="Frames presented per second while the view is changing"><small>FPS</small><span class="v" id="fpsv">–</span></div>
+  <div class="chip glass" id="fps" hidden title="Frames presented per second while the view is changing"><small>FPS</small><span class="v" id="fpsv">–</span></div>
   <button class="iconbtn glass" id="setBtn" aria-label="Settings" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div class="status glass ui" id="status" role="status" aria-live="polite"></div>
+<div class="mag ui" aria-hidden="true"><div id="magv">1<sup>×</sup></div><div id="magc">magnification</div></div>
 
 <div class="dock glass ui" role="toolbar" aria-label="Explorer controls">
   <button class="iconbtn" id="zOut" aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg></button>
@@ -156,6 +181,7 @@ body.wall .toast{bottom:24px}
   <span class="sep"></span>
   <select id="palD" aria-label="Color palette"></select>
   <span class="sep"></span>
+  <button class="iconbtn" id="jrnB" aria-label="Journey: fly in from the whole set" title="Journey: fly in from the whole set (J)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="0.9" fill="currentColor"/></svg></button>
   <button class="iconbtn" id="resetB" aria-label="Reset view" title="Reset view (R)"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
   <button class="iconbtn" id="randB" aria-label="Random location" title="Random location"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg></button>
   <button class="iconbtn" id="shotB" aria-label="Save PNG screenshot" title="Save PNG (S)"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
@@ -181,10 +207,11 @@ body.wall .toast{bottom:24px}
       <div class="row"><span>Look</span><select id="lookS" aria-label="Shading look"><option value="glaze">Glaze</option><option value="filigree">Glazed filigree</option><option value="luminous">Luminous</option><option value="custom">Custom</option></select></div>
       <div class="row"><span>Boundary shading</span><input type="range" id="deR" min="0" max="1" step="0.01" value="0" aria-label="Boundary shading strength"><output id="deV">0.55</output></div>
       <div class="row"><span>Relief lighting</span><input type="range" id="ltR" min="0" max="1" step="0.01" value="0.15" aria-label="Relief lighting strength"><output id="ltV">0.35</output></div>
-      <div class="row"><span>Glaze relief</span><input type="range" id="rfR" min="0" max="1" step="0.01" value="0.55" aria-label="Glaze relief strength"><output id="rfV">0.55</output></div>
+      <div class="row"><span>Glaze relief</span><input type="range" id="rfR" min="0" max="1" step="0.01" value="0.85" aria-label="Glaze relief strength"><output id="rfV">0.55</output></div>
       <div class="row"><span>Glaze overlay</span><input type="range" id="gzR" min="0" max="1" step="0.01" value="0.85" aria-label="Glaze over detail finer than a pixel"><output id="gzV">0.85</output></div>
+      <div class="row"><span>Depth</span><input type="range" id="dpR" min="0" max="1" step="0.01" value="0.6" aria-label="Shadow depth in crevices"><output id="dpV">0.60</output></div>
       <div class="row"><span>Edge glow</span><input type="range" id="glR" min="0" max="1" step="0.01" value="0" aria-label="Edge glow strength"><output id="glV">0.45</output></div>
-      <div class="row"><span>Light angle</span><input type="range" id="laR" min="0" max="360" step="1" value="45" aria-label="Light angle"><output id="laV">45°</output></div>
+      <div class="row"><span>Light angle</span><input type="range" id="laR" min="0" max="360" step="1" value="135" aria-label="Light angle"><output id="laV">45°</output></div>
     </section>
     <section class="sec">
       <h3>Colour</h3>
@@ -201,6 +228,7 @@ body.wall .toast{bottom:24px}
     <section class="sec">
       <h3>Wallpaper</h3>
       <div class="btnrow"><button class="btn" id="wallB">Wallpaper mode</button><button class="btn" id="wallCopyB">Copy wallpaper link</button><button class="btn" id="wallOpenB">Open in new tab</button></div>
+      <div class="row"><span>Fly in when it opens</span><button class="tog" id="wallFlyT" aria-pressed="false" title="The wallpaper starts with a journey from the whole set down to this view">Off</button></div>
       <p class="hint">Shows this exact view, colours and gradient flow full screen with no interface (Esc or W to leave). To make it your Mac's desktop background, paste the wallpaper link into a wallpaper app that shows web pages, such as Plash from the Mac App Store.</p>
     </section>
     <section class="sec">
@@ -217,12 +245,13 @@ body.wall .toast{bottom:24px}
         <b>Anti-aliasing</b><span id="iAA">–</span>
         <b>Progress</b><span id="iProg">–</span>
       </div>
-      <p class="hint">Drag to pan. Scroll, pinch or double-click to zoom (Shift + double-click zooms out). Keys: + − arrows, R reset, F fullscreen, S screenshot, H hide interface, P next palette, C gradient flow on or off, W wallpaper mode.</p>
+      <p class="hint">Drag to pan. Scroll, pinch or double-click to zoom (Shift + double-click zooms out). Keys: + − arrows, R reset, F fullscreen, S screenshot, H hide interface, P next palette, C gradient flow on or off, J journey (fly in from the whole set), W wallpaper mode, ? all keys.</p>
       <p class="hint">Deep zoom uses perturbation theory: one reference orbit is computed in arbitrary-precision integer arithmetic, and every pixel's small difference from it is iterated on the GPU with an extended exponent. A bivariate approximation (BLA) table, linear plus second-order terms, lets pixels skip long stretches of iterations where the difference stays small. While you move, the previous frame is reused: every row and column keeps the exact coordinate it was computed at, and only the lines that drift furthest are recomputed each frame; a new sample between two old ones that are both inside the set, or both far from its boundary by the distance estimate, is filled in without iterating. Once the view settles, full resolution fades in tile by tile, then jittered samples are averaged in linear light for anti-aliasing. Depth is limited to 10<sup>−1000</sup> here; very deep views need many iterations and a slow reference orbit. Anti-aliasing counts samples per screen point, so high-density displays need fewer per device pixel. Iterations are capped at 250,000, and lower on GPUs that stall, because one overlong GPU job makes the browser reset its graphics.</p>
     </section>
   </div>
 </aside>
 <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+<div class="keys glass ui" id="keys" role="dialog" aria-label="Keyboard shortcuts" hidden><h3>Keys</h3><div class="kgrid"><div><kbd>Drag</kbd><span>Pan</span></div><div><kbd>Scroll · pinch</kbd><span>Zoom</span></div><div><kbd>Double-click</kbd><span>Zoom in · Shift out</span></div><div><kbd>+ −</kbd><span>Zoom</span></div><div><kbd>Arrows</kbd><span>Pan</span></div><div><kbd>J</kbd><span>Journey from the whole set</span></div><div><kbd>P / Shift P</kbd><span>Next / previous palette</span></div><div><kbd>C</kbd><span>Gradient flow</span></div><div><kbd>W</kbd><span>Wallpaper mode</span></div><div><kbd>H</kbd><span>Hide interface</span></div><div><kbd>F</kbd><span>Fullscreen</span></div><div><kbd>S</kbd><span>Save PNG</span></div><div><kbd>R</kbd><span>Reset view</span></div><div><kbd>?</kbd><span>This card</span></div></div></div>
 <div class="fallback" id="fallback" hidden><div class="glass"><h2>INFINITE</h2><p id="fallbackMsg">This explorer needs WebGL 2, which this browser or device does not provide. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration enabled.</p></div></div>
 
 <script>
@@ -485,7 +514,7 @@ void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0
 const COMPUTE = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uRef, uB1, uB2, uBase;
-uniform int uRefLen, uMaxIter, uE0, uLv, uSkip;
+uniform int uRefLen, uMaxIter, uE0, uLv, uSkip; uniform vec4 uSkT;
 #ifdef LINES
 // whole screen lines at explicit coordinates (motion reuse). uLine: per recomputed line (position, the previous
 // frame's neighbouring lines on either side, weight); uCross: per distinct position on the other axis (position,
@@ -523,9 +552,9 @@ float lgd(vec2 d, int e){ int kd = vexp(d); vec2 dn = d * p2(-kd); return float(
 // Linear single steps (scaled path) need |d| < 2^EPS |Z|: the neglected d^2 is then below 2^(EPS-1) of
 // 2 Z d, under float32 rounding. Table skips are second order and valid up to |d| < 2^EPSQ |Z| along the
 // skipped steps (must match L2EPS in the script).
-const float EPS = -22.0, EPSQ = -11.5;
+const float EPS = -22.0, EPSQ = -11.5, ITHR = -48.0;
 // try the longest valid BLA skip starting at reference index n (ld = log2 |delta|)
-bool blaTry(inout vec2 d, inout int e, inout vec2 dcs, inout bool sc, inout int n, inout int it, inout vec2 dm, inout int dg, vec2 dcU, float ld){
+bool blaTry(inout vec2 d, inout int e, inout vec2 dcs, inout bool sc, inout int n, inout int it, inout vec2 dm, inout int dg, vec2 dcU, float ld, inout float gL){
   int k0 = n - 1;
   int maxL = k0 == 0 ? uLv : min(uLv, ex2(float(k0 & -k0)));
   if (maxL < 1) return false;
@@ -553,9 +582,13 @@ bool blaTry(inout vec2 d, inout int e, inout vec2 dcs, inout bool sc, inout int 
   // dz/dc through the skip: the second-order terms change it by < 2^(EPSQ+1) relative, invisible in the estimate
   fe2(cm(t1.xy, dm), int(t2.x) + dg, t1.zw, int(t2.y) + uE0, dm, dg);
 #endif
+#ifdef INTERIOR
+  gL += log2(max(dot(t1.xy, t1.xy), 1e-37)) + 2.0 * t2.x;       // |dz/dz|^2 through the skip: |A|^2
+#endif
   n += 1 << lo; it += 1 << lo;
   return true;
 }
+float skT(float mu){ float x = max(mu - uSkT.x, 0.0); return (uSkT.z < 0.5 ? x * 0.02 : (uSkT.z < 1.5 ? sqrt(x) * 0.18 : log2(x + 1.0) * 0.42)) * uSkT.y; }   // palette position
 void main(){
 #ifdef FLOATDATA
   if (uSkip != 0){
@@ -565,7 +598,10 @@ void main(){
     vec4 c = texelFetch(uBase, p, 0), a = texelFetch(uBase, min(p + ivec2(1, 0), mx), 0), b = texelFetch(uBase, max(p - ivec2(1, 0), ivec2(0)), 0);
     vec4 f = texelFetch(uBase, min(p + ivec2(0, 1), mx), 0), g = texelFetch(uBase, max(p - ivec2(0, 1), ivec2(0)), 0);
     float lo = min(min(a.x, b.x), min(f.x, g.x)), hi = max(max(a.x, b.x), max(f.x, g.x));
-    bool smoothPx = max(hi, c.x) <= 0.0 || (lo > 0.0 && c.x > 0.0 && max(hi - c.x, c.x - lo) < 0.35
+    // smooth in colour, not just in escape time: with log colouring deep views (escape times in the tens of thousands)
+    // stay one colour across neighbours many iterations apart
+    float tc = skT(c.x);
+    bool smoothPx = max(hi, c.x) <= 0.0 || (lo > 0.0 && c.x > 0.0 && (max(hi - c.x, c.x - lo) < 0.35 || max(skT(hi) - tc, tc - skT(lo)) < uSkT.w)
 #ifdef DE
       && min(min(min(a.y, b.y), min(f.y, g.y)), c.y) > 1.5
 #endif
@@ -602,6 +638,9 @@ void main(){
   int n = 0, it = 0, work = 0; vec2 z = vec2(0.0); float r2 = 0.0; bool esc = false, inside = false;
   vec2 dm = vec2(0.0); int dg = uE0;                               // dz/dc * 2^uE0 = dm * 2^dg
   float dk = 1.0;                                                  // p2(uE0 - dg), kept up to date whenever dg changes
+  // interior detection (deep views): |dz_n/dz_1|^2 = gm2 * 2^gL. Inside the set the orbit is drawn into an attracting
+  // cycle and this derivative shrinks geometrically; outside it grows until escape. Below 2^ITHR: inside, stop.
+  float gm2 = 1.0, gL = 0.0;
 #ifdef PER
   vec2 zs = vec2(1e30); int save = 4, ms = 0;                     // periodicity (shallow views only)
   {                                                                // main cardioid and period-2 bulb
@@ -617,7 +656,11 @@ void main(){
       int ez = int(R.z), ldi = e + vexp(d);
       bool endRef = n >= uRefLen - 1;
       // small delta: skip ahead with the table if possible, else (|delta| < 2^EPS |Z|) one linear step
-      if (!endRef && n > 0 && uLv > 0 && it + 2 <= uMaxIter && float(ldi) + 1.5 < R.w + EPSQ && blaTry(d, e, dcs, sc, n, it, dm, dg, dcU, lgd(d, e))){ dk = p2(uE0 - dg); continue; }
+      if (!endRef && n > 0 && uLv > 0 && it + 2 <= uMaxIter && float(ldi) + 1.5 < R.w + EPSQ && blaTry(d, e, dcs, sc, n, it, dm, dg, dcU, lgd(d, e), gL)){ dk = p2(uE0 - dg);
+#ifdef INTERIOR
+ if (gL + log2(gm2) < ITHR){ inside = true; break; }
+#endif
+ continue; }
       if (!endRef && ez > -100 && float(ldi) + 1.5 < R.w + EPS){
         vec2 Z = R.xy * p2(ez);
 #ifdef DE
@@ -625,6 +668,9 @@ void main(){
         { float mm = max(abs(dm.x), abs(dm.y)); if (mm > BIG){ dm *= INVBIG; dg += 32; dk = p2(uE0 - dg); } else if (mm < INVBIG && mm > 0.0){ dm *= BIG; dg -= 32; dk = p2(uE0 - dg); } }
 #endif
         d = 2.0 * cm(Z, d) + dcs; n++; it++;
+#ifdef INTERIOR
+        gL += 2.0 + 2.0 * R.w; if (gL < ITHR - 33.0){ inside = true; break; }
+#endif
         if (max(abs(d.x), abs(d.y)) > BIG){ d *= INVBIG; dcs *= INVBIG; e += 32; if (e > -80){ d *= p2(e); e = 0; dcs = dcU * p2(uE0); sc = false; } }
         continue;
       }
@@ -636,6 +682,9 @@ void main(){
       }
 #ifdef DE
       { vec2 zf; int ze; fe2(Zm, ez, d, e, zf, ze); fe2(2.0 * cm(zf, dm), ze + dg, vec2(1.0, 0.0), uE0, dm, dg); dk = p2(uE0 - dg); }
+#endif
+#ifdef INTERIOR
+      if (it > 0){ vec2 zf; int ze; fe2(Zm, ez, d, e, zf, ze); gL += (zf.x == 0.0 && zf.y == 0.0) ? -1000.0 : 2.0 + 2.0 * lgd(zf, ze); if (gL + log2(gm2) < ITHR){ inside = true; break; } }
 #endif
       { vec2 t; int te; fe2(2.0 * cm(Zm, d), ez + e, cm(d, d), 2 * e, t, te); vec2 v; int ev; fe2(t, te, dcU, uE0, v, ev); setD(v, ev, dcU, d, e, dcs, sc); }
       n++; it++;
@@ -668,7 +717,11 @@ void main(){
 #ifndef PER
     // the table test below implies |d|^2 < 2^-23 |Z|^2, hence 2^22 |d|^2 < |z|^2: a cheap first gate that
     // rejects the (common) non-linear steps without the exponent extraction
-    if (dd * 4194304.0 < r2 && n > 0 && uLv > 0 && it + 2 <= uMaxIter && float(vexp(d)) + 1.5 < lzr + EPSQ && blaTry(d, e, dcs, sc, n, it, dm, dg, dcU, lgd(d, 0))){ dk = p2(uE0 - dg); continue; }
+    if (dd * 4194304.0 < r2 && n > 0 && uLv > 0 && it + 2 <= uMaxIter && float(vexp(d)) + 1.5 < lzr + EPSQ && blaTry(d, e, dcs, sc, n, it, dm, dg, dcU, lgd(d, 0), gL)){ dk = p2(uE0 - dg);
+#ifdef INTERIOR
+ if (gL + log2(gm2) < ITHR){ inside = true; break; }
+#endif
+ continue; }
 #endif
 #ifdef DE
     dm = 2.0 * cm(z, dm) + vec2(dk, 0.0);
@@ -678,6 +731,13 @@ void main(){
 #else
     { float mm = max(abs(dm.x), abs(dm.y)); if (mm > BIG){ dm *= INVBIG; dg += 32; dk = p2(uE0 - dg); } else if (mm < INVBIG && mm > 0.0){ dm *= BIG; dg -= 32; dk = p2(uE0 - dg); } }
 #endif
+#endif
+#ifdef INTERIOR
+    // gm2 stays within [2^-32, 2^32] (two compares, rarely a rescale); where |z|^2 is tiny (the orbit passing very
+    // close to 0, deep near a nucleus) it would underflow float32: the exponent form is used there
+    if (r2 > 1e-20) gm2 *= 4.0 * r2; else if (it > 0) gL += 2.0 + 2.0 * lgd(z, 0);
+    if (gm2 < INVBIG){ gm2 *= BIG; gL -= 32.0; if (gL < ITHR){ inside = true; break; } }
+    else if (gm2 > BIG){ gm2 *= INVBIG; gL += 32.0; }
 #endif
     d = cm(2.0 * Z + d, d) + dcs; n++; it++;
   }
@@ -710,7 +770,7 @@ void main(){
 // the palette texture is sRGB-encoded, so the GPU linearises it when sampling.
 const COLOR = `
 uniform sampler2D uLut;
-uniform int uMap; uniform float uDensity, uOffset, uDE, uLight, uLightAng, uGlow, uBase, uRelief, uDpr, uGlaze; uniform vec3 uInterior;
+uniform int uMap; uniform float uDensity, uOffset, uDE, uLight, uLightAng, uGlow, uBase, uRelief, uDpr, uGlaze, uGzLo, uAO; uniform vec3 uInterior;
 uniform sampler2D uGz; uniform int uGzOn; uniform vec4 uGzX;
 vec4 decode(vec4 v){
 #ifdef FLOATDATA
@@ -749,11 +809,11 @@ vec3 colorRel(vec4 raw, vec2 g, bool rel){
     c = mix(c, lit, uLight);
   }
   if (rel){
-    vec2 q = g * (uRelief * 10.0); float ql = length(q); if (ql > 5.0) q *= 5.0 / ql;
+    vec2 q = g * (uRelief * 14.0); float ql = length(q); if (ql > 6.0) q *= 6.0 / ql;
     vec3 n = normalize(vec3(-q, 1.0)), L = normalize(vec3(cos(uLightAng), sin(uLightAng), 0.9)), H = normalize(L + vec3(0.0, 0.0, 1.0));
     float lam = max(dot(n, L), 0.0), sh = (0.22 + lam) / (0.22 + L.z);          // flat ground keeps its brightness
-    float sp = pow(max(dot(n, H), 0.0), 36.0);
-    c = c * mix(1.0, sh, min(uRelief * 1.5, 1.0)) + sp * uRelief * 0.34 * mix(vec3(1.0), base, 0.5);
+    float sp = pow(max(dot(n, H), 0.0), 30.0);
+    c = c * mix(1.0, sh, min(uRelief * 1.6, 1.0)) + sp * uRelief * 0.3 * mix(vec3(1.0), base, 0.45);
   }
 #endif
   vec3 gw = pal(t + 0.08); gw = pow(gw / max(max(max(gw.r, gw.g), gw.b), 0.4), vec3(1.4));   // brightened hue (dark tones stay dark)
@@ -769,7 +829,7 @@ vec3 colorOf(vec4 raw){ return colorRel(raw, vec2(0.0), false); }
 // The glaze map (half resolution: mean escape time, mean deviation, share escaped) is built once per data layer.
 vec4 gzI = vec4(0.0); vec2 gzG = vec2(0.0); bool gzV = false;
 void glazePrep(vec2 q){
-  gzV = false; if (uGzOn == 0 || uGlaze <= 0.0) return;
+  gzV = false; if (uGzOn == 0 || (uGlaze <= 0.0 && uAO <= 0.0)) return;
   vec2 g = (q * uGzX.x + uGzX.yz) * 0.5 - 0.5; ivec2 i = ivec2(floor(g)), mx = textureSize(uGz, 0) - 1; vec2 f = g - vec2(i);
   vec4 a = texelFetch(uGz, clamp(i, ivec2(0), mx), 0), b = texelFetch(uGz, clamp(i + ivec2(1, 0), ivec2(0), mx), 0);
   vec4 c = texelFetch(uGz, clamp(i + ivec2(0, 1), ivec2(0), mx), 0), e = texelFetch(uGz, clamp(i + 1, ivec2(0), mx), 0);
@@ -781,8 +841,13 @@ void glazePrep(vec2 q){
 vec3 glazed(vec4 d, vec3 cp){
   if (!gzV || d.x <= 0.0) return cp;
   float x = max(d.x - uBase, 0.0);
+  if (uAO > 0.0){
+    // depth: crevices below the local surface (the blurred field) sink into shadow, crests catch a little light
+    float cav = log2(x + 1.0) - log2(max(gzI.x - uBase, 0.0) + 1.0);
+    cp *= clamp(1.0 + cav * uAO * 0.9, 1.0 - 0.5 * uAO, 1.0 + 0.12 * uAO);
+  }
   float dt = (uMap == 0 ? 0.02 : (uMap == 1 ? 0.09 / sqrt(x + 1.0) : 0.6059 / (x + 1.0))) * uDensity;   // d(colour)/d(escape time)
-  float gm = smoothstep(0.05, 0.3, gzI.y * dt) * uGlaze;
+  float gm = smoothstep(uGzLo, uGzLo + 0.35, gzI.y * dt) * uGlaze;
   if (gm <= 0.003) return cp;
   vec3 cg = colorRel(vec4(gzI.x, d.yzw), gzG, true);
   vec3 L = normalize(vec3(cos(uLightAng), sin(uLightAng), 0.9)), H = normalize(L + vec3(0.0, 0.0, 1.0));
@@ -960,7 +1025,10 @@ void main(){
   float v[9]; float s = 0.0, n = 0.0;
   for (int k = 0; k < 9; k++){ float m = texelFetch(uSrc, clamp(c + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), mx), 0).x; v[k] = m; if (m > 0.0){ s += m; n += 1.0; } }
   if (n == 0.0){ o = vec4(0.0); return; }
-  float mean = s / n, dv = 0.0; for (int k = 0; k < 9; k++) if (v[k] > 0.0) dv += abs(v[k] - mean);
+  float mean = s / n, gx = 0.0, gy = 0.0;
+  for (int k = 0; k < 9; k++) if (v[k] > 0.0){ gx += (v[k] - mean) * float(k % 3 - 1); gy += (v[k] - mean) * float(k / 3 - 1); }
+  gx /= 6.0; gy /= 6.0;
+  float dv = 0.0; for (int k = 0; k < 9; k++) if (v[k] > 0.0) dv += abs(v[k] - mean - gx * float(k % 3 - 1) - gy * float(k / 3 - 1));   // chaos, not slope
   float w = n / 9.0; o = vec4(mean * w, dv / n * w, w, 0.0);
 }`;
 const GZF = `#version 300 es
@@ -1010,15 +1078,26 @@ const Shaders = (gl, floatData) => {
   const fd = floatData ? ['FLOATDATA'] : [];
   // per: shallow-view variant (cycle detection, no table skips / extended exponent), compiled separately so that
   // each variant carries only the code (and registers) it needs
-  const cKey = (de, per) => 'c' + (de ? 1 : 0) + (per ? 'p' : ''), cDef = (de, per) => [...(de ? ['DE'] : []), ...(per ? ['PER'] : []), ...fd];
-  const lKey = (de, per) => 'l' + (de ? 1 : 0) + (per ? 'p' : ''), lDef = (de, per) => [...(de ? ['DE'] : []), 'LINES', ...(per ? ['PER'] : []), ...fd];
+  // INTERIOR (deep views): stops pixels that are provably inside the set early; its bookkeeping costs every other
+  // pixel, so views with (almost) nothing inside use the variant without it, once that has compiled
+  const iD = (per, inr) => !per && inr ? ['INTERIOR'] : [];
+  const cKey = (de, per, inr) => 'c' + (de ? 1 : 0) + (per ? 'p' : '') + (!per && inr ? 'i' : ''), cDef = (de, per, inr) => [...(de ? ['DE'] : []), ...(per ? ['PER'] : []), ...iD(per, inr), ...fd];
+  const lKey = (de, per, inr) => 'l' + (de ? 1 : 0) + (per ? 'p' : '') + (!per && inr ? 'i' : ''), lDef = (de, per, inr) => [...(de ? ['DE'] : []), 'LINES', ...(per ? ['PER'] : []), ...iD(per, inr), ...fd];
+  const extP = gl.getExtension('KHR_parallel_shader_compile');
+  const ready = key => { const r = cache.get(key); return !!r && (!!r.u || (!!extP && gl.getProgramParameter(r.p, extP.COMPLETION_STATUS_KHR))); };
+  // the plain deep variant when it is ready (submitting it otherwise), else the interior one, which is always correct
+  const pick = (kf, df, de, per, inr, src) => {
+    if (per || inr) return program(kf(de, per, true), src, df(de, per, true));
+    if (ready(kf(de, false, false))) return program(kf(de, false, false), src, df(de, false, false));
+    link(kf(de, false, false), src, df(de, false, false)); return program(kf(de, false, true), src, df(de, false, true));
+  };
   return {
     // submit every program at once so they compile concurrently (the compute variants are large)
-    prepare(de){ for (const per of [false, true]){ link(cKey(de, per), COMPUTE, cDef(de, per)); if (floatData) link(lKey(de, per), COMPUTE, lDef(de, per)); }
+    prepare(de){ for (const per of [false, true]){ link(cKey(de, per, true), COMPUTE, cDef(de, per, true)); if (floatData) link(lKey(de, per, true), COMPUTE, lDef(de, per, true)); }
       link('composite', COMPOSITE, fd); link('accum', ACCUM, fd);
       if (floatData){ link('reduce', REDUCE, []); link('gather', GATHER, []); link('gzx', GZX, []); link('gzb', GZB, []); link('gzf', GZF, []); } },
-    compute: (de, per) => program(cKey(de, per), COMPUTE, cDef(de, per)),
-    lines: (de, per) => program(lKey(de, per), COMPUTE, lDef(de, per)),
+    compute: (de, per, inr = true) => pick(cKey, cDef, de, per, inr, COMPUTE),
+    lines: (de, per, inr = true) => pick(lKey, lDef, de, per, inr, COMPUTE),
     gather: () => program('gather', GATHER, []),
     composite: () => program('composite', COMPOSITE, fd),
     accum: () => program('accum', ACCUM, fd),
@@ -1033,7 +1112,7 @@ const PALETTES = [
   { id: 'aurora', name: 'Aurora', stops: ['#02040c', '#062a3f', '#0b7f86', '#36e0a4', '#d6ffbf', '#f4fff9', '#9d8cff', '#3b1f87', '#0a0626'] },
   { id: 'nebula', name: 'Nebula', stops: ['#05020d', '#1f0b45', '#5a1d8c', '#c23a8e', '#ff7a6b', '#ffd59e', '#fff8ec', '#8fdcff', '#2a4fb5', '#0c0a35'] },
   { id: 'abyss', name: 'Abyss', stops: ['#00050c', '#00203a', '#005f7a', '#00b3b0', '#8ff7e4', '#ffffff', '#5fd4ff', '#0c3f8f', '#020b2a'] },
-  { id: 'ember', name: 'Ember', stops: ['#120c14', '#1d2636', '#34505c', '#617a7c', '#9c958a', '#c9a17e', '#e2b48a', '#d68b52', '#b65e31', '#8a3722', '#5a1a16', '#2c0c0f'] },
+  { id: 'ember', name: 'Ember', stops: ['#110b14', '#1c2738', '#3a5668', '#7590a2', '#a9b3b6', '#d2ae8a', '#eab37e', '#e48c48', '#c25a26', '#8c3520', '#5a1915', '#2a0b0f'] },
   { id: 'molten', name: 'Molten', stops: ['#060100', '#2e0700', '#801800', '#d9480f', '#ff9b3d', '#ffe1a0', '#fffaf0', '#ffb45e', '#a33a08', '#2a0600'] },
   { id: 'gilded', name: 'Gilded', stops: ['#040405', '#18140c', '#4d3b17', '#b8892f', '#f2d384', '#fff6df', '#d8b25e', '#5c4416', '#120e08'] },
   { id: 'opal', name: 'Opal', stops: ['#070814', '#23305e', '#4e86c4', '#a8e6f0', '#fbf6ff', '#f4b9da', '#b48cf2', '#4d3c9a', '#14102e'] },
@@ -1103,7 +1182,11 @@ const PRESETS = [
   { name: 'Seahorse minibrot · 10^-15', re: '-0.7436438870371588707780645434', im: '0.1318259042053122928210973548', h: '3.2e-15', it: 'auto', it0: 12000 },
   { name: 'Deep spiral · 10^-100', re: '-0.77661059259970185656403950255299474932817032143986600096924365785204686090459870878696142803205041429132937443851811918717130', im: '0.13460896167502816605673727023305780954118749622040361733997923275543996926182434686374673753720867571346542156176411558667716', h: '4e-100', it: 'auto', it0: 16000 },
   { name: 'Three-arm branch · 10^-300', re: '-0.1010963638456221610257854457386225654638054428262534838769311776607808407404705842748212198105167790334045319085567411939715461442609118823557039076803016157584181434354544823068106664029419378267411891607819526448995396995334466823393126699009817557150425206538866991861344333961600610562775385144259609560703568221643279956', im: '0.9562865108091415007710960577299774358098333365105291700343143215005246590657167325269784107873398072043444724926469284366752406567465722656200815719741551313831228054884443810571677870203738395055477279309548311953190385170024877917670113105649462054553485859930615004427397447762045980085973915977603864276670744042253335354', h: '3e-300', it: 'auto', it0: 5000 },
-  { name: 'Hidden minibrot · 10^-31', re: '-0.743643887037158704752191506114779778215256207948181289816884', im: '0.131825904205311970493132056385140678972952279328918966209128', h: '8.8e-32', it: 250000 }
+  { name: 'Hidden minibrot · 10^-31', re: '-0.743643887037158704752191506114779778215256207948181289816884', im: '0.131825904205311970493132056385140678972952279328918966209128', h: '8.8e-32', it: 250000 },
+  { name: 'On the way down: spiral lattice · 10^-11', re: '-0.743643887037158704752191506114779778215256207948181289816884', im: '0.131825904205311970493132056385140678972952279328918966209128', h: '3e-11', it: 12000 },
+  { name: 'On the way down: fourfold cross · 10^-21', re: '-0.743643887037158704752191506114779778215256207948181289816884', im: '0.131825904205311970493132056385140678972952279328918966209128', h: '5e-21', it: 60000 },
+  { name: 'On the way down: square jewel · 10^-25', re: '-0.743643887037158704752191506114779778215256207948181289816884', im: '0.131825904205311970493132056385140678972952279328918966209128', h: '1e-25', it: 120000 },
+  { name: 'On the way down: eightfold star · 10^-28', re: '-0.743643887037158704752191506114779778215256207948181289816884', im: '0.131825904205311970493132056385140678972952279328918966209128', h: '2e-28', it: 200000 },
 ];
 
 /* =====================================================================
@@ -1128,18 +1211,18 @@ else {
 const view = { cx: 0n, cy: 0n, PC: 128, L: L0 };     // centre (fixed point, PC fractional bits), L = log2(view height)
 let jumpSeq = 0, viewSeq = 1, paramSeq = 1, dataSeq = 1, colorSeq = 1, lastChange = 0, focus = null;
 const params = {
-  maxIter: 512, autoIter: true, bailExp: 16, de: true, deStr: 0, light: 0.15, lightAng: 45, glow: 0, relief: 0.55, glaze: 0.85,
+  maxIter: 512, autoIter: true, bailExp: 16, de: true, deStr: 0, light: 0.15, lightAng: 135, glow: 0, relief: 0.85, glaze: 0.85, depth: 0.6,
   aa: 16, palette: 'nebula', map: 2, density: 0, offset: 0, cycle: reduceMotion ? 0 : 0.3, interior: '#000000', inkAuto: true,
-  custom: ['#05010f', '#3b1a8f', '#ff5ec4', '#ffe9a8', '#1bd6ff'], look: 3
+  custom: ['#05010f', '#3b1a8f', '#ff5ec4', '#ffe9a8', '#1bd6ff'], look: 4
 };
 { const sp = store.get('params', {});
   // settings saved before the new look keep only what is not about colour
-  if (sp.look === 2){ for (const k of ['deStr', 'light', 'glow']) delete sp[k]; sp.look = 3; }   // the glaze became the default look
+  if (sp.look === 2 || sp.look === 3){ for (const k of ['deStr', 'light', 'glow', 'relief', 'glaze', 'lightAng']) delete sp[k]; sp.look = 4; }   // the glaze became the default look
   if (!(sp.look >= 2)) for (const k of ['palette', 'deStr', 'light', 'lightAng', 'glow', 'map', 'density', 'offset', 'cycle', 'interior', 'inkAuto', 'look']) delete sp[k];
   Object.assign(params, sp); delete params.quality; }
 // wallpaper mode (#…&wall=1): the whole look travels in the link, so it opens the same anywhere (a wallpaper app has
 // its own storage); no interface, nothing saved, and the flow is drawn at about 30 frames per second
-const WALL_KEYS = { pal: 'palette', flow: 'cycle', map: 'map', den: 'density', off: 'offset', lt: 'light', la: 'lightAng', de: 'deStr', gl: 'glow', rf: 'relief', gz: 'glaze', aa: 'aa' };
+const WALL_KEYS = { pal: 'palette', flow: 'cycle', map: 'map', den: 'density', off: 'offset', lt: 'light', la: 'lightAng', de: 'deStr', gl: 'glow', rf: 'relief', gz: 'glaze', dp: 'depth', aa: 'aa' };
 let wallMode = false, wallT = 0;
 { const q = new URLSearchParams(location.hash.slice(1));
   if (q.get('wall') === '1'){ wallMode = true;
@@ -1151,7 +1234,7 @@ let colorDirty = true, compDirty = true, cyclePhase = 0;
 // it eases (rather than jumps) as you zoom, and snaps for a new location
 const tone = { base: 0, target: 0, jump: -1 };
 let iterCap = MAX_ITER;
-{ const c = store.get('iterCap2', null); if (c && c.n > 0 && Date.now() - c.t < 12 * 3600e3) iterCap = Math.max(5000, Math.min(MAX_ITER, c.n)); }
+{ const c = store.get('iterCap2', null); if (c && c.n > 0 && Date.now() - c.t < 3 * 3600e3) iterCap = Math.max(5000, Math.min(MAX_ITER, c.n)); }
 params.maxIter = Math.max(64, Math.min(iterCap, params.maxIter | 0 || 512));
 
 function ensurePC(){ const need = Math.ceil(-view.L) + 96; if (need > view.PC){ const np = Math.ceil(need / 64) * 64; view.cx = Fixed.align(view.cx, view.PC, np); view.cy = Fixed.align(view.cy, view.PC, np); view.PC = np; } }
@@ -1341,7 +1424,7 @@ function manageRef(){
 /* ---------- GPU passes ---------- */
 function computePass(layer, rects, jit, base){
   layer.gen = (layer.gen | 0) + 1;
-  const p = sh.compute(params.de, perMode(layer.view, layer.h)); gl.useProgram(p.p); gl.bindVertexArray(vao);
+  const p = sh.compute(params.de, perMode(layer.view, layer.h), interiorMode()); gl.useProgram(p.p); gl.bindVertexArray(vao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo); gl.viewport(0, 0, layer.tw, layer.th); gl.enable(gl.SCISSOR_TEST);
   computeSetup(p, layer.view, layer.w, layer.h, jit, base);
   for (const r of rects){ gl.scissor(r.x, r.y, r.w, r.h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
@@ -1353,7 +1436,7 @@ function computeSetup(p, v, lw, lh, jit, base){
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, refTex); gl.uniform1i(u.uRef, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bla1Tex); gl.uniform1i(u.uB1, 1);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, bla2Tex); gl.uniform1i(u.uB2, 2);
-  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, base ? base.tex : refTex); gl.uniform1i(u.uBase, 3); gl.uniform1i(u.uSkip, base ? 1 : 0);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, base ? base.tex : refTex); gl.uniform1i(u.uBase, 3); gl.uniform1i(u.uSkip, base ? 1 : 0); gl.uniform4f(u.uSkT, tone.base, Math.pow(2, params.density), params.map | 0, SKIP_T);
   gl.uniform1i(u.uRefLen, R.len); gl.uniform1i(u.uMaxIter, params.maxIter); gl.uniform1i(u.uE0, g.e0);
   gl.uniform1i(u.uLv, useBla ? R.bla.levels : 0);
   gl.uniform1iv(u.uLvOff, useBla ? R.bla.off : ZERO24); gl.uniform1iv(u.uLvCnt, useBla ? R.bla.cnt : ZERO24);
@@ -1410,6 +1493,8 @@ let thrMax = 0;
 // lowers); it recovers as jobs come in fast again
 let jobShrink = 1;
 const maxDrawPx = () => Math.max(64, Math.min(thrMax || 1.5e6, 2e7) * 800 / params.maxIter * jobShrink);
+// the same margin from the measured cost per pixel of this view (8x safety), where one is known
+const measuredPx = upx => stats.valid && thrMax ? thrMax * 100 * jobShrink / upx : 0;
 // thr: measured GPU throughput (units per ms, slowly decaying maximum). Small jobs are dominated by their
 // slowest pixel, so shrinking them below ~40% of what the throughput allows only costs sharpness.
 let thr = 0;
@@ -1436,10 +1521,14 @@ function workGuess(){
   const w = iterScale(stats.mean, stats.escMean); return stats.seq === viewSeq ? w : w * 1.25;
 }
 const tileWork = i => iterScale(stats.work[i], stats.esc[i]);
+// interior detection pays off only where a good part of the view is inside the set
+let INT_FORCE = null;
+// (measured: with ~1-4% of the view inside it costs more than it saves; a view all inside renders 15x faster)
+const interiorMode = () => INT_FORCE ?? (stats.valid && stats.escMean < 0.9);
 
 function issuePreview(){
   const B = layers[1 - front], upx = workGuess() + 16;
-  const Bm = budgetMs(false); let s = Math.sqrt(Math.min(Math.max(grant.preview, 0.4 * thr) * Bm / upx, maxDrawPx()) / (W * H));
+  const Bm = budgetMs(false); let s = Math.sqrt(Math.min(Math.max(grant.preview, 0.4 * thr) * Bm / upx, Math.max(maxDrawPx(), measuredPx(upx))) / (W * H));
   s = Math.min(1, Math.max(1 / 24, s));
   s = Math.min(1, 2 ** (Math.round(Math.log2(s) * 4) / 4));      // quarter-octave steps: no resolution flicker
   const w = s >= 1 ? W : Math.max(8, Math.round(W * s)), h = s >= 1 ? H : Math.max(8, Math.round(H * s));
@@ -1528,7 +1617,7 @@ function issueXaos(F){
   if (ov(MX, W) < 0.3 || ov(MY, H) < 0.3) return issuePreview();
   // budget: the feedback grant, but never below a third of the best throughput measured on this GPU (with coarse
   // timers the feedback can only shrink, and a starved budget leaves stretched edges while panning)
-  const upx = workGuess() + 16, Bm = budgetMs(false), budget = Math.max(grant.xaos, 0.4 * thr, 0.33 * thrMax) * Bm, cap = maxDrawPx();
+  const upx = workGuess() + 16, Bm = budgetMs(false), budget = Math.max(grant.xaos, 0.4 * thr, 0.33 * thrMax) * Bm, cap = Math.max(maxDrawPx(), measuredPx(upx));
   // candidates: lines more than 0.3 px from where they belong, worst first
   const cand = [];
   for (let i = 0; i < W; i++) if (MX.err[i] > 0.3) cand.push(i);
@@ -1587,7 +1676,7 @@ function issueXaos(F){
   B.xt = !!B.tX; if (B.xt){ B.tabX = interp(UC, W); B.tabY = interp(UR, H); up(B.tX, W, gl.RGBA, B.tabX); up(B.tY, H, gl.RGBA, B.tabY); }
   const q = beginJob();
   if (selC.length || selR.length){
-    const p = sh.lines(params.de, perMode(v, H)); gl.useProgram(p.p); gl.bindVertexArray(vao); computeSetup(p, v, W, H, NOJIT, null);
+    const p = sh.lines(params.de, perMode(v, H), interiorMode()); gl.useProgram(p.p); gl.bindVertexArray(vao); computeSetup(p, v, W, H, NOJIT, null);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, F.tex); gl.uniform1i(p.u.uOld, 6);
     gl.uniform1i(p.u.uGuess, guessing ? 1 : 0); gl.uniform1f(p.u.uDL, dl); gl.uniform1f(p.u.uGLde, params.de ? 3 : 1e9);
     const lines = (fbo, w, h, tl, tc, swap) => {
@@ -1628,14 +1717,17 @@ function startPass(kind){
     queue.push({ x, y, w, h, i, upx: (fresh ? tileWork(i) : gw) + 16, d: Math.hypot(x + w / 2 - fx, y + h / 2 - fy) });
   }
   queue.sort((a, b) => a.d - b.d);   // centre (or the point you were zooming at) first
-  pass = { kind, layer: B, queue, left: tileArea.slice(), doneT: new Float64Array(NX * NY), total: W * H, donePx: 0, lastDone: 0, anyDone: false, jit: kind === 'aa' ? jitter(acc.n) : NOJIT, sample: acc.n, t0: performance.now(), nJobs: 0, splat: kind === 'aa' && aaSplat };
+  pass = { kind, layer: B, queue, left: tileArea.slice(), doneT: new Float64Array(NX * NY), total: W * H, donePx: 0, lastDone: 0, anyDone: false, jit: kind === 'aa' ? jitter(acc.n) : NOJIT, sample: acc.n, t0: performance.now(), nJobs: 0, splat: kind === 'aa' && aaSplat, fresh };
   if (kind === 'base'){ fadeBuf.fill(0); gl.bindTexture(gl.TEXTURE_2D, fadeTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NY, gl.RED, gl.UNSIGNED_BYTE, fadeBuf); }
 }
 function issueTiles(){
   const aa = pass.kind === 'aa', Bm = budgetMs(true), budget = grant[pass.kind] * Bm, cap = maxDrawPx(), rects = []; let used = 0, usedPx = 0;
+  // where this view's measured cost per tile is known, a job may exceed the every-pixel-at-the-limit size as long as
+  // eight times its measured cost still fits the same watchdog margin (interior and table-skipped pixels are cheap)
+  const capU = pass.fresh && thrMax ? thrMax * 100 * jobShrink : 0;
   while (pass.queue.length && rects.length < 96){
     const t = pass.queue[0], tu = t.upx * t.w * t.h;
-    if (used + tu <= budget && usedPx + t.w * t.h <= cap){ rects.push(t); used += tu; usedPx += t.w * t.h; pass.queue.shift(); continue; }
+    if (used + tu <= budget && (usedPx + t.w * t.h <= cap || used + tu <= capU)){ rects.push(t); used += tu; usedPx += t.w * t.h; pass.queue.shift(); continue; }
     // the next tile does not fit: take as many rows of it as the budget allows (at least one when nothing else is queued)
     let rows = Math.min(t.h - 1, Math.floor((cap - usedPx) / t.w), Math.floor((budget - used) / (t.upx * t.w)));
     if (!rects.length) rows = Math.max(1, rows);
@@ -1666,7 +1758,7 @@ function readStats(j){
   }
   if (!area) return;
   stats.seq = j.vseq; stats.pseq = j.pseq; stats.mean = wsum / area; stats.escMean = esc / area; stats.N = j.N; stats.valid = j.jump === jumpSeq;
-  if (lo < Infinity){ tone.target = Math.max(0, lo - 1); if (tone.jump !== j.jump){ tone.jump = j.jump; tone.base = tone.target; colorSeq++; compDirty = true; } }
+  if (lo < Infinity){ tone.target = Math.max(0, lo); if (tone.jump !== j.jump){ tone.jump = j.jump; tone.base = tone.target; colorSeq++; compDirty = true; } }
   if (params.autoIter && j.pseq === paramSeq) autoIterate(esc / area, top / area, hi, j.N, j.layer.view.L);
 }
 function pollGPU(now){
@@ -1746,12 +1838,26 @@ let lutStops = null;
 function bakeLut(){
   const pal = PALETTES.find(p => p.id === params.palette) || PALETTES[0];
   lutStops = pal.stops || [...params.custom, params.custom[0]];
-  gl.bindTexture(gl.TEXTURE_2D, lutTex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, ColorEngine.W, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, ColorEngine.bake(lutStops));
+  const lut = ColorEngine.bake(lutStops);
+  // a new palette fades in (the gradient tables are mixed over ~0.45 s); edits to the custom gradient apply at once
+  if (lutFade.last && lutFade.id !== params.palette && !reduceMotion && !document.hidden){ lutFade.from = lutFade.shown || lutFade.last; lutFade.to = lut; lutFade.t0 = performance.now(); wake(); }
+  else { lutFade.to = null; uploadLut(lut); }
+  lutFade.last = lut; lutFade.id = params.palette;
   $('swatch').style.background = ColorEngine.css(lutStops);
   const a = ColorEngine.accent(lutStops), rs = document.documentElement.style;
   rs.setProperty('--acc', 'rgb(' + a.join(',') + ')'); rs.setProperty('--glow', '0 0 14px rgba(' + a.join(',') + ',.38)');
   if (params.inkAuto) $('inC').value = '#' + ColorEngine.ink(lutStops).map(v => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('');
+}
+const lutFade = { last: null, shown: null, id: null, from: null, to: null, t0: 0, mix: null };
+function uploadLut(a){ gl.bindTexture(gl.TEXTURE_2D, lutTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, ColorEngine.W, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, a); lutFade.shown = a; }
+function stepLutFade(now){
+  const f = lutFade; if (!f.to) return;
+  let k = Math.min(1, (now - f.t0) / 450); k = k * k * (3 - 2 * k);
+  if (k >= 1){ uploadLut(f.to); f.to = null; }
+  else { if (!f.mix || f.mix.length !== f.to.length) f.mix = new Uint8Array(f.to.length); const a = f.from, b = f.to, m = f.mix;
+    for (let i = 0; i < m.length; i++) m[i] = a[i] + (b[i] - a[i]) * k + 0.5;
+    uploadLut(m); lutFade.shown = m.slice(); }
+  colorSeq++; compDirty = true;
 }
 function colorUniforms(p){
   if (colorDirty){ bakeLut(); colorDirty = false; }
@@ -1767,7 +1873,7 @@ function colorUniforms(p){
 // view, the gradient flow and the anti-aliasing passes reuse it
 function ensureGlaze(){
   const F = layers[front];
-  if (!floatData || !glz.t.length || !(params.glaze > 0) || !F || !F.seq || F.w !== W || F.h !== H){ glz.src = null; return; }
+  if (!floatData || !glz.t.length || !(params.glaze > 0 || params.depth > 0) || !F || !F.seq || F.w !== W || F.h !== H){ glz.src = null; return; }
   if (glz.src === F && glz.gen === F.gen && glz.seq === F.seq) return;
   const [A, B] = glz.t; gl.bindVertexArray(vao);
   let p = sh.gzx(); gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, A.fbo); gl.viewport(0, 0, A.w, A.h);
@@ -1782,14 +1888,14 @@ function ensureGlaze(){
   glz.src = F; glz.gen = F.gen; glz.seq = F.seq;
 }
 function glazeUniforms(p){
-  const on = glz.src && glz.src === layers[front] && params.glaze > 0;
+  const on = glz.src && glz.src === layers[front] && (params.glaze > 0 || params.depth > 0);
   if (on){ layerXform(glz.src, glz.X); if (!glz.X[3]) return glazeUniforms0(p); }
   else return glazeUniforms0(p);
   gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, glz.t[1].tex); gl.uniform1i(p.u.uGz, 7);
-  gl.uniform1i(p.u.uGzOn, 1); gl.uniform4f(p.u.uGzX, glz.X[0], glz.X[1], glz.X[2], 0); gl.uniform1f(p.u.uGlaze, params.glaze);
+  gl.uniform1i(p.u.uGzOn, 1); gl.uniform4f(p.u.uGzX, glz.X[0], glz.X[1], glz.X[2], 0); gl.uniform1f(p.u.uGlaze, params.glaze); gl.uniform1f(p.u.uGzLo, GZ_LO); gl.uniform1f(p.u.uAO, params.depth);
 }
-function glazeUniforms0(p){ gl.uniform1i(p.u.uGzOn, 0); gl.uniform1f(p.u.uGlaze, 0); if (p.u.uGz){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, null); gl.uniform1i(p.u.uGz, 7); } }
-let aaSplat = true, AA_F = 0.5, AA_R = 0;
+function glazeUniforms0(p){ gl.uniform1i(p.u.uGzOn, 0); gl.uniform1f(p.u.uGlaze, 0); gl.uniform1f(p.u.uAO, 0); if (p.u.uGz){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, null); gl.uniform1i(p.u.uGz, 7); } }
+let aaSplat = true, AA_F = 0.5, AA_R = 0, GZ_LO = 0.08, SKIP_T = 0.004;
 function accumulate(src, first, jit, splat){
   ensureGlaze();
   const p = sh.accum(); gl.useProgram(p.p); gl.bindVertexArray(vao);
@@ -1799,7 +1905,7 @@ function accumulate(src, first, jit, splat){
   gl.uniform1i(p.u.uFirst, first ? 1 : 0);
   // tent radius: a little wider when there are only two passes (centre + quincunx), so the corner samples count
   glazeUniforms(p); gl.useProgram(p.p);
-  gl.uniform1i(p.u.uSplat, splat ? 1 : 0); gl.uniform1f(p.u.uR, AA_R || (aaPasses() <= 2 ? 1.0 : 0.85)); gl.uniform2f(p.u.uJ, jit ? jit[0] : 0, jit ? jit[1] : 0);
+  gl.uniform1i(p.u.uSplat, splat ? 1 : 0); gl.uniform1f(p.u.uR, AA_R || 0.6);   // narrow: edges stay crisp gl.uniform2f(p.u.uJ, jit ? jit[0] : 0, jit ? jit[1] : 0);
   colorUniforms(p);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1812,6 +1918,15 @@ function rebuildAcc(){ resetAcc(); if (aaGoal() >= 2 && keepOk()){ accumulate(ke
 function resetAcc(){ const F = layers[front]; accumulate(F, true); acc.view = F.view; acc.seq = F.seq; acc.pseq = F.pseq; acc.cseq = colorSeq; acc.n = 1; compDirty = true; }
 const accExact = () => acc.n > 0 && acc.seq === viewSeq && acc.pseq === paramSeq && acc.cseq === colorSeq;
 function composite(){
+  if (!composite.lit){
+    composite.lit = true; const b = document.body.classList;
+    if (document.hidden || reduceMotion){                               // nothing to watch: no transition (hidden pages do not run them)
+      b.add('instant', 'lit');
+      const off = () => requestAnimationFrame(() => requestAnimationFrame(() => b.remove('instant')));
+      if (document.hidden) document.addEventListener('visibilitychange', off, { once: true }); else off();
+    }
+    else { b.add('arriving'); requestAnimationFrame(() => b.add('lit')); setTimeout(() => b.remove('arriving'), 2000); }
+  }
   const F = layers[front], B = layers[1 - front];
   let am = 0;
   if (accExact()) am = 1;
@@ -1841,6 +1956,9 @@ function composite(){
 /* ---------- scheduler: what the GPU does next ---------- */
 function schedule(now, moving){
   if (!refUsable(view)) return;
+  // skip tables built for a much wider view (say, the whole set) barely skip anything here: at a high iteration
+  // limit a single preview would then run for minutes. Their replacement takes a fraction of a second: wait for it.
+  if (ref.job && ref.job.type === 'bla' && !perMode(view, H)){ const R = ref.cur; if (R.bla && lcNeeded(view) < R.bla.lc - 24) return; }
   // a second background job may be queued behind the one in flight (never during motion)
   if (job && (jobQ.length >= PIPE - 1 || job.calib || moving || zoomAnim.pending || dragging || !(job.kind === 'base' || job.kind === 'aa'))) return;
   const F = layers[front];
@@ -1892,6 +2010,8 @@ function frame(now){
     if (Math.abs(zoomAnim.pending - step) < 2e-4) step = zoomAnim.pending;
     zoomAnim.pending -= step; zoomAt(zoomAnim.ax, zoomAnim.ay, step);
   }
+  if (journey) stepJourney(dt);
+  if (lutFade.to) stepLutFade(now);
   manageRef();
   if (job && !job.doneAt && !job.slow && job.t0 > visT && now - job.t0 > 700){ job.slow = true; jobShrink = Math.max(1 / 512, jobShrink * 0.25); }
   pollGPU(now);
@@ -1911,10 +2031,32 @@ function frame(now){
   if (now - fpsT > 1000){ fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; }   // frames actually presented
   if (now - hudT > 150){ hudT = now; updateHud(moving); }
   if (urlDirty && !moving && now - urlT > 500){ urlT = now; urlDirty = false; writeUrl(); }
-  const busy = zoomAnim.pending || dragging || job || pass || ref.job || tone.base !== tone.target || !settled() || moving || urlDirty || capture;
+  const busy = journey || lutFade.to || zoomAnim.pending || dragging || job || pass || ref.job || tone.base !== tone.target || !settled() || moving || urlDirty || capture;
   if (busy) wake();
   else if (params.cycle){ if (!wallMode) wake(); else if (!wallT) wallT = setTimeout(() => { wallT = 0; wake(); }, 30); }   // a wallpaper flows at ~30 fps
   else { fps = 0; updateHud(false); }
+}
+
+/* ---------- journey: one continuous flight from the whole set down to a location ---------- */
+// the centre stays exactly on the target (its full-precision digits are re-applied whenever the view's precision
+// grows); the speed eases off over the last octaves. Any scroll, drag or key takes over.
+let journey = null;
+let J_RATE = 1.3;   // octaves per second
+function startJourney(){
+  let re, im, Lt, it = null;
+  if (view.L > -12){ const p = PRESETS.find(q => /Hidden minibrot/.test(q.name)); re = p.re; im = p.im; Lt = parseHeight(p.h); it = p.it; }
+  else { const dg = Math.ceil(view.PC * 0.30103) + 2; re = Fixed.formatDec(view.cx, view.PC, dg); im = Fixed.formatDec(view.cy, view.PC, dg); Lt = view.L; if (!params.autoIter) it = params.maxIter; }
+  openPanel(false); params.autoIter = true; setIter(depthIter(1.3), false); setView(re, im, 1.3);
+  journey = { re, im, Lt, it, pc: view.PC }; $('jrnB').classList.add('on');
+  if (!wallMode) toast('Journey: ' + Math.round(-Lt * 0.30103) + ' orders of magnitude · scroll or drag to take over', 3200); wake();
+}
+function stopJourney(){ journey = null; $('jrnB').classList.remove('on'); }
+function stepJourney(dt){
+  const left = view.L - journey.Lt;
+  if (left <= 1e-3){ const j = journey; stopJourney(); if (j.it) setIter(j.it, true); return; }
+  const v = Math.min(J_RATE, 0.15 + left * 0.45), step = Math.min(left, v * dt / 1000);
+  zoomAt(cssW / 2, cssH / 2, -step);
+  if (view.PC !== journey.pc){ journey.pc = view.PC; view.cx = Fixed.parseDec(journey.re, view.PC) ?? view.cx; view.cy = Fixed.parseDec(journey.im, view.PC) ?? view.cy; }
 }
 
 /* ---------- navigation controller ---------- */
@@ -1928,12 +2070,13 @@ function zoomAt(ax, ay, dL){ // keep the complex point under (ax, ay) (CSS px) f
 function pan(dx, dy){ addScaled(0, -dx / cssH, view.L); addScaled(1, dy / cssH, view.L); touchView(); }
 function animZoom(ax, ay, dL){ zoomAnim.ax = ax; zoomAnim.ay = ay; zoomAnim.pending += dL; wake(); }
 canvas.addEventListener('wheel', e => {
-  e.preventDefault(); let d = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1);
+  e.preventDefault(); if (journey) stopJourney(); let d = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1);
   const k = e.ctrlKey ? 0.011 : 0.0022; d = Math.max(-260, Math.min(260, d));
   animZoom(e.clientX, e.clientY, d * k);
 }, { passive: false });
 let lastTap = 0, tapX = 0, tapY = 0, downX = 0, downY = 0, pinch = null;
 canvas.addEventListener('pointerdown', e => {
+  if (journey) stopJourney();
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {} pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 1){ dragging = true; downX = e.clientX; downY = e.clientY; canvas.classList.add('drag'); zoomAnim.pending = 0; }
   if (pointers.size === 2){ const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
@@ -1963,7 +2106,7 @@ function endPointer(e){
 canvas.addEventListener('pointerup', endPointer); canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('dblclick', e => { e.preventDefault(); animZoom(e.clientX, e.clientY, e.shiftKey ? 2 : -2); });
 window.addEventListener('keydown', e => {
-  if (e.target.closest('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((e.target.closest && e.target.closest('input,select,textarea')) || e.metaKey || e.ctrlKey || e.altKey) return;
   const cx = cssW / 2, cy = cssH / 2, k = e.key;
   if (k === '+' || k === '=') animZoom(cx, cy, -1); else if (k === '-' || k === '_') animZoom(cx, cy, 1);
   else if (k === 'ArrowLeft') pan(cssW * 0.12, 0); else if (k === 'ArrowRight') pan(-cssW * 0.12, 0);
@@ -1972,9 +2115,12 @@ window.addEventListener('keydown', e => {
   else if (k === 's' || k === 'S') screenshot(); else if (k === 'h' || k === 'H') document.body.classList.toggle('hidden-ui');
   else if (k === 'c' || k === 'C'){ const v = params.cycle ? 0 : 0.3; params.cycle = v; $('cycR').value = v; $('cycV').textContent = v ? '→ ' + v.toFixed(2) : 'off'; saveParams(); compDirty = true; wake(); toast(v ? 'Gradient flow on' : 'Gradient flow off'); }
   else if (k === 'p' || k === 'P'){ const L = PALETTES.filter(p => p.stops), i = L.findIndex(p => p.id === params.palette); setPalette(L[(i + (e.shiftKey ? L.length - 1 : 1)) % L.length].id); toast(PALETTES.find(p => p.id === params.palette).name); }
-  else if (k === 'Escape'){ if (wallMode) setWall(false); else openPanel(false); }
+  else if (k === 'Escape'){ if (!$('keys').hidden) $('keys').hidden = true; else if (wallMode) setWall(false); else openPanel(false); }
   else if (k === 'w' || k === 'W'){ openPanel(false); setWall(!wallMode); }
+  else if (k === '?'){ $('keys').hidden = !$('keys').hidden; return e.preventDefault(); }
+  else if (k === 'j' || k === 'J'){ if (journey) stopJourney(); else startJourney(); return e.preventDefault(); }
   else return;
+  if (journey) stopJourney();
   e.preventDefault();
 });
 
@@ -2013,6 +2159,10 @@ const fmtInt = n => Math.round(n).toLocaleString('en-US');
 function updateHud(moving){
   const lz = (L0 - view.L) * Math.LOG10E * Math.LN2;
   $('zoomv').textContent = lz < 4 ? Math.pow(10, lz).toFixed(lz < 1 ? 2 : 0) + '×' : sci(lz, 2) + '×';
+  { const w = Math.floor(lz + 0.02), f = Math.pow(10, lz - w), SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+    const mv = lz < 2 ? Math.pow(10, lz).toFixed(lz < 1 ? 2 : 0) + '<sup>×</sup>' : '10<sup>' + w + '</sup>';
+    if ($('magv').innerHTML !== mv) $('magv').innerHTML = mv;
+    $('magc').textContent = lz < 2 ? 'magnification' : f.toFixed(1) + ' × 10' + String(w).split('').map(c => SUP[c]).join('') + ' magnification'; }
   const R = ref.cur, g = pixelGeom(view, H), deepExp = g.e0 < -80, bla = R && g.e0 < -22 && blaOk(view);
   $('precv').textContent = !R ? '…' : (deepExp ? 'float32·2ⁿ' : 'float32') + (bla ? ' + BLA' : '') + ' · ' + (R.mode === 'double' ? 'double ref' : R.P + '-bit ref');
   $('fpsv').textContent = moving || job ? (fps ? Math.round(fps) : '…') : 'idle';
@@ -2027,7 +2177,7 @@ function updateHud(moving){
   bar.style.width = (pr * 100) + '%'; bar.style.opacity = pr >= 1 ? '0' : dim ? '0.45' : '1';
   if ($('panel').classList.contains('open')){
     const digits = Math.max(8, Math.ceil((-view.L + 12) * 0.30103));
-    $('reV').textContent = Fixed.formatDec(view.cx, view.PC, digits); $('imV').textContent = Fixed.formatDec(view.cy, view.PC, digits); $('hV').textContent = heightStr(view.L);
+    { const re = Fixed.formatDec(view.cx, view.PC, digits), im = Fixed.formatDec(view.cy, view.PC, digits); $('reV').textContent = re; $('reV').title = re; $('imV').textContent = im; $('imV').title = im; } $('hV').textContent = heightStr(view.L);
     $('iMethod').textContent = g.e0 >= -22 ? 'perturbation + rebasing, cycle detection' : 'perturbation + rebasing' + (deepExp ? ', extended exponent' : '') + (bla ? ', BLA skipping' : '');
     $('iRef').textContent = R ? (R.mode === 'double' ? '53-bit double' : R.P + '-bit integer') + ', ' + fmtInt(R.len) + (R.escaped ? ' (escapes)' : ' it') : 'pending';
     $('iRefT').textContent = R ? R.ms + ' ms' + (RefEngine.usesWorker() ? ' (worker)' : ' (main thread)') : '–';
@@ -2036,14 +2186,14 @@ function updateHud(moving){
     $('iTgt').textContent = (floatData ? 'RGBA32F' : 'RGBA8 packed') + ' ' + W + '×' + H;
     $('iGpu').textContent = lastGpuMs ? lastGpuMs.toFixed(1) + ' ms per job' + (lastGpuExact ? ' (GPU timer)' : ' (fence, ±2 ms)') : '–';
     $('iWork').textContent = stats.seq ? fmtInt(stats.mean) + ' steps/px · limit ' + fmtInt(params.maxIter) : '–';
-    $('iAA').textContent = !floatData ? 'unavailable' : Math.min(acc.n, aaGoal()) + ' / ' + aaGoal() + ' per pixel' + (params.cycle && aaGoal() < aaPasses() ? ' while flowing' : '') + (aaTarget() < params.aa ? ' (' + params.aa + ' per point)' : '');
+    $('iAA').textContent = !floatData ? 'unavailable' : Math.min(acc.n, aaGoal()) + ' / ' + aaGoal() + ' per pixel' + (params.cycle && aaGoal() < aaPasses() ? ' while flowing' : '') + (aaTarget() < params.aa ? ' · ' + params.aa + '/pt' : '');
     $('iProg').textContent = Math.round(pr * 100) + '%';
   }
 }
 // URL-based view sharing: #re=…&im=…&h=…&it=…&pal=…
 function viewDigits(){ return Math.max(12, Math.ceil((-view.L + 28) * 0.30103)); }   // ~2^-17 of a pixel
 function urlFor(wall){ const d = viewDigits(); let u = '#re=' + Fixed.formatDec(view.cx, view.PC, d) + '&im=' + Fixed.formatDec(view.cy, view.PC, d) + '&h=' + heightStr(view.L) + '&it=' + (params.autoIter ? 'auto' : params.maxIter) + '&pal=' + params.palette;
-  if (wall || (wall !== false && wallMode)){ u += '&wall=1'; for (const [k, key] of Object.entries(WALL_KEYS)) if (key !== 'palette') u += '&' + k + '=' + +(+params[key]).toFixed(3); }
+  if (wall || (wall !== false && wallMode)){ u += '&wall=1' + (params.wallFly ? '&fly=1' : ''); for (const [k, key] of Object.entries(WALL_KEYS)) if (key !== 'palette') u += '&' + k + '=' + +(+params[key]).toFixed(3); }
   return u; }
 function wallLink(){ return location.href.split('#')[0] + urlFor(true); }
 function setWall(on){ wallMode = on; document.body.classList.toggle('wall', on); if (!on) saveParams(); writeUrl(); compDirty = true; wake(); }
@@ -2086,7 +2236,8 @@ function bindUI(){
   $('iterR').oninput = e => setIter(sliderToIter(+e.target.value), true);
   $('autoT').onclick = () => { params.autoIter = !params.autoIter; setIter(params.maxIter, false); if (params.autoIter){ paramSeq++; wake(); } };
   $('zIn').onclick = () => animZoom(cssW / 2, cssH / 2, -1); $('zOut').onclick = () => animZoom(cssW / 2, cssH / 2, 1);
-  $('resetB').onclick = () => goPreset(0); $('randB').onclick = randomLocation; $('shotB').onclick = screenshot; $('fsB').onclick = toggleFs;
+  $('keys').onclick = () => { $('keys').hidden = true; };
+  $('resetB').onclick = () => goPreset(0); $('jrnB').onclick = () => journey ? stopJourney() : startJourney(); $('randB').onclick = randomLocation; $('shotB').onclick = screenshot; $('fsB').onclick = toggleFs;
   $('setBtn').onclick = () => openPanel(!$('panel').classList.contains('open')); $('closeP').onclick = () => openPanel(false);
   if (!floatData){ $('qualS').value = '1'; $('qualS').disabled = true; } else $('qualS').value = String(params.aa);
   $('qualS').onchange = e => { params.aa = +e.target.value; saveParams(); compDirty = true; wake(); };
@@ -2101,9 +2252,9 @@ function bindUI(){
   const de = $('deT'); const showDe = () => { de.setAttribute('aria-pressed', String(params.de)); de.textContent = params.de ? 'On' : 'Off'; };
   showDe(); de.onclick = () => { params.de = !params.de; showDe(); paramSeq++; dataSeq++; colorChanged(); };
   $('inC').value = params.interior; $('inC').oninput = e => { params.interior = e.target.value; params.inkAuto = false; colorChanged(); };
-  rng('glR', 'glV', 'glow', v => v.toFixed(2)); rng('rfR', 'rfV', 'relief', v => v ? v.toFixed(2) : 'off'); rng('gzR', 'gzV', 'glaze', v => v ? v.toFixed(2) : 'off');
+  rng('glR', 'glV', 'glow', v => v.toFixed(2)); rng('rfR', 'rfV', 'relief', v => v ? v.toFixed(2) : 'off'); rng('gzR', 'gzV', 'glaze', v => v ? v.toFixed(2) : 'off'); rng('dpR', 'dpV', 'depth', v => v ? v.toFixed(2) : 'off');
   // looks: glaze (smooth glazed bands, every grain embossed), glazed filigree, luminous (inked filaments, gloss, glow)
-  const LOOKS = { glaze: { deR: 0, ltR: 0.15, glR: 0, rfR: 0.55, gzR: 0.85 }, filigree: { deR: 0.12, ltR: 0.3, glR: 0.15, rfR: 0.6, gzR: 0.5 }, luminous: { deR: 0.38, ltR: 0.6, glR: 0.45, rfR: 0.25, gzR: 0 } };
+  const LOOKS = { glaze: { deR: 0, ltR: 0.15, glR: 0, rfR: 0.85, gzR: 0.85, dpR: 0.6 }, filigree: { deR: 0.12, ltR: 0.3, glR: 0.15, rfR: 0.7, gzR: 0.5, dpR: 0.35 }, luminous: { deR: 0.38, ltR: 0.6, glR: 0.45, rfR: 0.25, gzR: 0, dpR: 0 } };
   const showLook = () => { const m = Object.keys(LOOKS).find(n => Object.entries(LOOKS[n]).every(([id, v]) => Math.abs(+$(id).value - v) < 0.005)); $('lookS').value = m || 'custom'; };
   $('lookS').onchange = e => { const L = LOOKS[e.target.value]; if (!L) return; for (const [id, v] of Object.entries(L)){ $(id).value = v; $(id).oninput(); } showLook(); };
   for (const id of ['deR', 'ltR', 'glR', 'rfR', 'gzR']){ const f = $(id).oninput; $(id).oninput = () => { f(); showLook(); }; }
@@ -2118,6 +2269,8 @@ function bindUI(){
   if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) $('fsB').hidden = true;
   $('wallB').onclick = () => { openPanel(false); setWall(true); toast('Wallpaper mode · Esc to leave'); };
   $('wallOpenB').onclick = () => window.open(wallLink(), '_blank', 'noopener');
+  { const t = $('wallFlyT'), show = () => { t.setAttribute('aria-pressed', String(!!params.wallFly)); t.textContent = params.wallFly ? 'On' : 'Off'; }; show();
+    t.onclick = () => { params.wallFly = !params.wallFly; show(); saveParams(); }; }
   $('wallCopyB').onclick = () => { const u = wallLink(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Wallpaper link copied'), () => { prompt('Wallpaper link:', u); }); };
   renderFavs(); setPalette(params.palette); setIter(params.maxIter, false);
 }
@@ -2147,17 +2300,20 @@ canvas.addEventListener('webglcontextrestored', () => {
 try {
   initGL(); bindUI(); if (wallMode) document.body.classList.add('wall');
   if (!readUrl()) goPreset(0);
+  if (new URLSearchParams(location.hash.slice(1)).get('fly') === '1') startJourney();   // a wallpaper that flies in when it opens
   wake();
 } catch (e) { console.error(e); if ($('fallback').hidden) fail('INFINITE could not start: ' + e.message); }
 
 // test and debugging hooks
 window.INFINITE = {
   view, params, PRESETS, PALETTES, Fixed, goPreset, setPalette, colorChanged, setView: (re, im, h) => setView(re, im, parseHeight(String(h))), setIter,
+  journey: () => journey, startJourney: () => startJourney(), lutFade: () => ({ id: lutFade.id, fading: !!lutFade.to, t0: lutFade.t0 }),
+  dbg: () => ({ sinceFrame: performance.now() - lastT, signaled: job ? gl.getSyncParameter(job.fence, gl.SYNC_STATUS) === gl.SIGNALED : null, job: job && { kind: job.kind, done: !!job.doneAt, age: performance.now() - job.t0, calib: job.calib }, q: jobQ.length, raf: rafId, fseq: layers[front].seq, fp: layers[front].pseq, vs: viewSeq, ps: paramSeq, ru: refUsable(view), pass: pass && pass.kind }),
   state: () => ({ viewSeq, paramSeq, floatData, timer: !!timerExt, W, H,
     ref: ref.cur && { mode: ref.cur.mode, P: ref.cur.P, len: ref.cur.len, escaped: ref.cur.escaped, ms: ref.cur.ms, bla: ref.cur.bla && { levels: ref.cur.bla.levels, total: ref.cur.bla.total, lc: ref.cur.bla.lc, ms: ref.cur.bla.ms }, blaActive: blaOk(view) },
     refBusy: !!ref.job, complete: baseDone(), settled: settled(), aa: acc.n, maxIter: params.maxIter, fps, rate: grant.preview, scale: lastScale, gpuMs: lastGpuMs, exact: lastGpuExact, meanWork: stats.mean, frameMs, pass: pass && { kind: pass.kind, done: pass.donePx / pass.total } }),
   // read the full-resolution data layer (float targets only) for numerical validation
-  frontLayer: () => layers[front], aaCfg(o){ if ('splat' in o) aaSplat = !!o.splat; if ('r' in o) AA_R = o.r; if ('f' in o) AA_F = o.f; }, aaRestart(){ dropJob(); pass = null; acc.n = 0; wake(); },
+  frontLayer: () => layers[front], aaCfg(o){ if ('splat' in o) aaSplat = !!o.splat; if ('r' in o) AA_R = o.r; if ('f' in o) AA_F = o.f; if ('gz' in o) GZ_LO = o.gz; if ('skip' in o) SKIP_T = o.skip; if ('int' in o) INT_FORCE = o.int; if ('jr' in o) J_RATE = o.jr; }, aaRestart(){ dropJob(); pass = null; acc.n = 0; wake(); },
   readFull(x, y, w, h){ const l = layers[front]; const b = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo); gl.readPixels(x, y, w, h, gl.RGBA, gl.FLOAT, b); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return b; },
   pixelToC(x, y){ const l = layers[front]; const g = pixelGeom(l.view, l.h); const v = l.view; const ox = (x + 0.5 - l.w / 2) * g.step, oy = (y + 0.5 - l.h / 2) * g.step; return { P: v.PC, cx: v.cx + Fixed.fromNum(ox, v.PC + g.e0), cy: v.cy + Fixed.fromNum(oy, v.PC + g.e0) }; },
   snapshot(){ composite(); return canvas.toDataURL('image/png'); },
