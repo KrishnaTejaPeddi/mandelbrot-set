@@ -31,7 +31,7 @@ body.hidden-ui .ui{opacity:0;pointer-events:none}
 .top{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:10px;z-index:5;pointer-events:none}
 .top>*{pointer-events:auto}
 .logo{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px 0 12px;border-radius:14px}
-.logo svg{width:26px;height:26px;filter:drop-shadow(0 0 6px rgba(111,243,255,.55))}
+.logo svg{width:26px;height:26px;filter:drop-shadow(0 0 6px var(--acc))}
 .logo b{font-weight:600;letter-spacing:.32em;font-size:13px;padding-left:2px}
 .read{flex:1;display:flex;justify-content:center;gap:8px;min-width:0}
 .chip{height:44px;border-radius:14px;padding:0 14px;display:flex;align-items:center;gap:10px;white-space:nowrap;font-family:var(--mono);font-size:12.5px}
@@ -91,6 +91,12 @@ select option{background:#0b111b}
 .grad{display:flex;gap:8px;margin-top:8px}
 .grad input{width:44px;height:34px;border-radius:8px;border:1px solid var(--line);background:none;padding:2px;cursor:pointer}
 .swatch{height:10px;border-radius:5px;margin-top:8px;border:1px solid var(--line)}
+.pals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:4px}
+.pal{position:relative;height:46px;border-radius:11px;border:1px solid var(--line);overflow:hidden;background-size:200% 100%!important;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,border-color .25s;animation:palflow 9s linear infinite}
+.pal span{position:absolute;left:0;right:0;bottom:0;padding:12px 8px 4px;font-size:10.5px;letter-spacing:.04em;text-align:left;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.pal:hover{transform:translateY(-1px);border-color:var(--line2)}
+.pal[aria-checked=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),var(--glow)}
+@keyframes palflow{to{background-position:-200% 0}}
 .favs{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
 .favs li{display:flex;align-items:center;gap:6px}
 .favs li button.go{flex:1;text-align:left;min-height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -105,6 +111,9 @@ select option{background:#0b111b}
 .fallback h2{margin:0 0 10px;letter-spacing:.2em;font-size:16px}
 .fallback p{color:var(--mut);margin:0}
 
+body.wall .ui,body.wall .panel,body.wall .status,body.wall .prog{display:none!important}
+body.wall #gl{cursor:none}
+body.wall .toast{bottom:24px}
 @media (max-width:760px){
   .read .chip.prec{display:none}
   .logo b{display:none}
@@ -118,7 +127,7 @@ select option{background:#0b111b}
   .panel.open{transform:none}
 }
 @media (max-width:420px){ .chip{padding:0 10px} .chip small{display:none} }
-@media (prefers-reduced-motion:reduce){ .ui,.panel,.toast,.prog{transition:none} }
+@media (prefers-reduced-motion:reduce){ .ui,.panel,.toast,.prog{transition:none} .pal{animation:none} }
 </style>
 </head>
 <body>
@@ -127,7 +136,7 @@ select option{background:#0b111b}
 
 <div class="top ui">
   <div class="logo glass" title="INFINITE">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 11c-3 0-5 2.2-5 5s2 5 5 5c4.5 0 9.5-10 14-10 3 0 5 2.2 5 5s-2 5-5 5c-4.5 0-9.5-10-14-10z" fill="none" stroke="#6ff3ff" stroke-width="2.2" stroke-linecap="round"/></svg>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 11c-3 0-5 2.2-5 5s2 5 5 5c4.5 0 9.5-10 14-10 3 0 5 2.2 5 5s-2 5-5 5c-4.5 0-9.5-10-14-10z" fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-linecap="round"/></svg>
     <b>INFINITE</b>
   </div>
   <div class="read">
@@ -165,24 +174,34 @@ select option{background:#0b111b}
     </section>
     <section class="sec">
       <h3>Rendering</h3>
-      <div class="row"><span>Quality</span><select id="qualS" aria-label="Render quality"><option value="0.5">Fast (half resolution)</option><option value="1" selected>Sharp (native)</option><option value="2">Ultra (4× supersampled)</option></select></div>
+      <div class="row"><span>Anti-aliasing</span><select id="qualS" aria-label="Anti-aliasing samples"><option value="1">Fast · no anti-aliasing</option><option value="4">Smooth · 4 samples</option><option value="16" selected>High · 16 samples</option><option value="64">Ultra · 64 samples</option></select></div>
       <div class="row"><span>Max iterations</span><output id="iterV2">–</output></div>
       <div class="row"><span>Escape-time detail</span><input type="range" id="bailR" min="8" max="24" step="1" value="16" aria-label="Bailout exponent"><output id="bailV">2¹⁶</output></div>
       <div class="row"><span>Distance estimation</span><button class="tog" id="deT" aria-pressed="true">On</button></div>
-      <div class="row"><span>Boundary shading</span><input type="range" id="deR" min="0" max="1" step="0.01" value="0.55" aria-label="Boundary shading strength"><output id="deV">0.55</output></div>
-      <div class="row"><span>Relief lighting</span><input type="range" id="ltR" min="0" max="1" step="0.01" value="0.35" aria-label="Relief lighting strength"><output id="ltV">0.35</output></div>
+      <div class="row"><span>Look</span><select id="lookS" aria-label="Shading look"><option value="glaze">Glaze</option><option value="filigree">Glazed filigree</option><option value="luminous">Luminous</option><option value="custom">Custom</option></select></div>
+      <div class="row"><span>Boundary shading</span><input type="range" id="deR" min="0" max="1" step="0.01" value="0" aria-label="Boundary shading strength"><output id="deV">0.55</output></div>
+      <div class="row"><span>Relief lighting</span><input type="range" id="ltR" min="0" max="1" step="0.01" value="0.15" aria-label="Relief lighting strength"><output id="ltV">0.35</output></div>
+      <div class="row"><span>Glaze relief</span><input type="range" id="rfR" min="0" max="1" step="0.01" value="0.55" aria-label="Glaze relief strength"><output id="rfV">0.55</output></div>
+      <div class="row"><span>Glaze overlay</span><input type="range" id="gzR" min="0" max="1" step="0.01" value="0.85" aria-label="Glaze over detail finer than a pixel"><output id="gzV">0.85</output></div>
+      <div class="row"><span>Edge glow</span><input type="range" id="glR" min="0" max="1" step="0.01" value="0" aria-label="Edge glow strength"><output id="glV">0.45</output></div>
       <div class="row"><span>Light angle</span><input type="range" id="laR" min="0" max="360" step="1" value="45" aria-label="Light angle"><output id="laV">45°</output></div>
     </section>
     <section class="sec">
       <h3>Colour</h3>
-      <div class="row"><span>Palette</span><select id="palS" aria-label="Palette"></select></div>
+      <div class="pals" id="pals" role="radiogroup" aria-label="Palette"></div>
+      <div class="row" hidden><span>Palette</span><select id="palS" aria-label="Palette"></select></div>
       <div class="swatch" id="swatch"></div>
       <div class="grad" id="gradBox" hidden><input type="color" value="#05010f" aria-label="Gradient stop 1"><input type="color" value="#3b1a8f" aria-label="Gradient stop 2"><input type="color" value="#ff5ec4" aria-label="Gradient stop 3"><input type="color" value="#ffe9a8" aria-label="Gradient stop 4"><input type="color" value="#1bd6ff" aria-label="Gradient stop 5"></div>
       <div class="row"><span>Mapping</span><select id="mapS" aria-label="Iteration mapping"><option value="0">Linear</option><option value="1">Square root</option><option value="2">Logarithmic</option></select></div>
       <div class="row"><span>Density</span><input type="range" id="denR" min="-4" max="4" step="0.01" value="0" aria-label="Colour density"><output id="denV">1.00×</output></div>
       <div class="row"><span>Offset</span><input type="range" id="offR" min="0" max="1" step="0.001" value="0" aria-label="Palette offset"><output id="offV">0.00</output></div>
-      <div class="row"><span>Colour cycling</span><input type="range" id="cycR" min="-1" max="1" step="0.01" value="0" aria-label="Colour cycling speed"><output id="cycV">off</output></div>
+      <div class="row"><span>Gradient flow</span><input type="range" id="cycR" min="-1" max="1" step="0.01" value="0" aria-label="Gradient flow speed and direction"><output id="cycV">off</output></div>
       <div class="row"><span>Interior</span><input type="color" id="inC" value="#000000" aria-label="Interior colour" style="width:44px;height:34px;border-radius:8px;border:1px solid var(--line);background:none;padding:2px"></div>
+    </section>
+    <section class="sec">
+      <h3>Wallpaper</h3>
+      <div class="btnrow"><button class="btn" id="wallB">Wallpaper mode</button><button class="btn" id="wallCopyB">Copy wallpaper link</button><button class="btn" id="wallOpenB">Open in new tab</button></div>
+      <p class="hint">Shows this exact view, colours and gradient flow full screen with no interface (Esc or W to leave). To make it your Mac's desktop background, paste the wallpaper link into a wallpaper app that shows web pages, such as Plash from the Mac App Store.</p>
     </section>
     <section class="sec">
       <h3>Engine</h3>
@@ -190,13 +209,16 @@ select option{background:#0b111b}
         <b>Method</b><span id="iMethod">–</span>
         <b>Reference orbit</b><span id="iRef">–</span>
         <b>Reference time</b><span id="iRefT">–</span>
+        <b>BLA table</b><span id="iBla">–</span>
         <b>Coordinate precision</b><span id="iPC">–</span>
         <b>Render target</b><span id="iTgt">–</span>
-        <b>Last GPU pass</b><span id="iGpu">–</span>
+        <b>GPU timing</b><span id="iGpu">–</span>
+        <b>Work</b><span id="iWork">–</span>
+        <b>Anti-aliasing</b><span id="iAA">–</span>
         <b>Progress</b><span id="iProg">–</span>
       </div>
-      <p class="hint">Drag to pan. Scroll, pinch or double-click to zoom (Shift + double-click zooms out). Keys: + − arrows, R reset, F fullscreen, S screenshot, H hide interface.</p>
-      <p class="hint">Deep zoom uses perturbation theory: one reference orbit is computed in arbitrary-precision integer arithmetic, and every pixel's small difference from it is iterated on the GPU with an extended exponent. Depth is limited to 10<sup>−1000</sup> here; very deep views need many iterations and a slow reference orbit.</p>
+      <p class="hint">Drag to pan. Scroll, pinch or double-click to zoom (Shift + double-click zooms out). Keys: + − arrows, R reset, F fullscreen, S screenshot, H hide interface, P next palette, C gradient flow on or off, W wallpaper mode.</p>
+      <p class="hint">Deep zoom uses perturbation theory: one reference orbit is computed in arbitrary-precision integer arithmetic, and every pixel's small difference from it is iterated on the GPU with an extended exponent. A bivariate approximation (BLA) table, linear plus second-order terms, lets pixels skip long stretches of iterations where the difference stays small. While you move, the previous frame is reused: every row and column keeps the exact coordinate it was computed at, and only the lines that drift furthest are recomputed each frame; a new sample between two old ones that are both inside the set, or both far from its boundary by the distance estimate, is filled in without iterating. Once the view settles, full resolution fades in tile by tile, then jittered samples are averaged in linear light for anti-aliasing. Depth is limited to 10<sup>−1000</sup> here; very deep views need many iterations and a slow reference orbit. Anti-aliasing counts samples per screen point, so high-density displays need fewer per device pixel. Iterations are capped at 250,000, and lower on GPUs that stall, because one overlong GPU job makes the browser reset its graphics.</p>
     </section>
   </div>
 </aside>
@@ -217,7 +239,6 @@ const Fixed = (() => {
   const abs = v => (v < 0n ? -v : v);
   const NIB = [0,1,2,2,3,3,3,3,4,4,4,4,4,4,4,4];
   function bitLength(v){ v = abs(v); if (v === 0n) return 0; const s = v.toString(16); return (s.length - 1) * 4 + NIB[parseInt(s[0], 16)]; }
-  // 2^n for any integer or real n, without overflow in intermediate steps
   function pow2(n){ if (n > 1023) return Infinity; if (n < -1074) return 0; if (Number.isInteger(n)) return 2 ** n; return Math.pow(2, n); }
   function mulPow2(x, n){ if (n < -1000){ return mulPow2(x * pow2(-1000), n + 1000); } if (n > 1000){ return mulPow2(x * pow2(1000), n - 1000); } return x * pow2(n); }
   // BigInt v times 2^-bits, as a Number (exact to 53 bits)
@@ -250,62 +271,203 @@ function sci(log10v, d = 3){ const e = Math.floor(log10v + 1e-12); let m = Math.
 function heightStr(L){ return sci(L * Math.LOG10E * Math.LN2, 4); }
 
 /* =====================================================================
-   REFERENCE ORBIT (runs in a Web Worker when possible)
-   Perturbation theory: for a pixel at c = C + dc near a reference point C
-   with high-precision orbit Z_n, the pixel orbit z_n = Z_n + d_n obeys
-       d_{n+1} = 2 Z_n d_n + d_n^2 + dc,
-   which involves only small numbers and is safe in GPU float32. Z_n is
-   computed once, exactly, in BigInt fixed point, then rounded to float32.
-   The source of refCoreFactory is also used to build the worker.
+   REFERENCE ENGINE (runs in a Web Worker when possible)
+
+   Perturbation: for a pixel c = C + dc near a reference C with exact orbit
+   Z_n, the pixel orbit z_n = Z_n + d_n obeys d_{n+1} = 2 Z_n d_n + d_n^2 + dc.
+   Z_n is computed once in BigInt fixed point and stored for the GPU as a
+   float32 mantissa with a separate exponent, so reference points that pass
+   extremely close to 0 keep their full relative precision.
+
+   Bivariate approximation (BLA): while |d_n| is small compared with |Z_n|,
+   l steps collapse to one polynomial map d_{n+l} = A d_n + B dc + C d_n^2
+   + D d_n dc + E dc^2 (second order: the dropped terms are ~(|d|/|Z|)^2
+   relative, so skips stay valid up to |d| ~ 2^-11.5 |Z|, where a purely
+   linear map would need |d| < 2^-24 |Z|). A table of such maps for
+   l = 2, 4, 8, ... at every aligned index lets each pixel skip thousands
+   of iterations at once. Each entry carries a validity radius R (log2):
+   the skip is used only when |d_n| < R, which keeps the neglected terms
+   at float32 rounding. Built in extended-exponent doubles because the
+   coefficients can far exceed the double range at depth.
+
+   The function below is converted to a string to build the worker, so it
+   must not refer to anything outside itself.
    ===================================================================== */
-function refCoreFactory(){
-  return function* refCore(job){
-    const N = job.maxIter, out = new Float32Array(2 * N); const t0 = Date.now(); let len = N, escaped = false;
+function engineFactory(){
+  const ROW = 2048, P2 = k => Math.pow(2, k), TINY = Math.pow(2, -60);
+  const NIB = [0,1,2,2,3,3,3,3,4,4,4,4,4,4,4,4];
+  function bitLength(v){ if (v < 0n) v = -v; if (v === 0n) return 0; const s = v.toString(16); return (s.length - 1) * 4 + NIB[parseInt(s[0], 16)]; }
+  const padRows = n => Math.ceil(Math.max(1, n) / ROW);
+
+  // orbit point n: GPU texel (mantissa.x, mantissa.y, exponent, log2|Z|) with Z = mantissa * 2^exponent
+  function putD(gpu, f64, n, x, y){
+    f64[2 * n] = x; f64[2 * n + 1] = y;
+    const m = Math.max(Math.abs(x), Math.abs(y)), i = 4 * n;
+    if (m === 0){ gpu[i] = 0; gpu[i + 1] = 0; gpu[i + 2] = 0; gpu[i + 3] = -1e30; }
+    else if (m >= TINY){ gpu[i] = x; gpu[i + 1] = y; gpu[i + 2] = 0; gpu[i + 3] = 0.5 * Math.log2(x * x + y * y); }
+    else { const k = Math.floor(Math.log2(m)), h = Math.trunc(-k / 2); const a = x * P2(h) * P2(-k - h), b = y * P2(h) * P2(-k - h);
+      gpu[i] = a; gpu[i + 1] = b; gpu[i + 2] = k; gpu[i + 3] = k + 0.5 * Math.log2(a * a + b * b); }
+  }
+  // xd, yd: x, y as doubles (exact enough unless tiny)
+  function putB(gpu, f64, n, x, y, P, xd, yd){
+    if (Math.max(Math.abs(xd), Math.abs(yd)) >= TINY){ putD(gpu, f64, n, xd, yd); return; }
+    // near zero: convert exactly from the integers, whatever the exponent
+    const ax = x < 0n ? -x : x, ay = y < 0n ? -y : y, big = ax > ay ? ax : ay;
+    if (big === 0n){ putD(gpu, f64, n, 0, 0); return; }
+    const bl = bitLength(big), sh = Math.max(0, bl - 60);
+    const sc = P2(sh - bl + 1), a = Number(x >> BigInt(sh)) * sc, b = Number(y >> BigInt(sh)) * sc, k = bl - 1 - P;
+    const i = 4 * n; gpu[i] = a; gpu[i + 1] = b; gpu[i + 2] = k; gpu[i + 3] = k + 0.5 * Math.log2(a * a + b * b);
+    const f = k > -1060 ? P2(k) : 0; f64[2 * n] = a * f; f64[2 * n + 1] = b * f;
+  }
+
+  // job.cont (optional): continue a non-escaped orbit of the same centre and precision from point cont.n = z_n
+  // (cont.gpu / cont.f64 hold points 0 .. n-1), so raising the iteration limit only computes the new points
+  function* refOrbit(job){
+    const N = job.maxIter + 1, t0 = Date.now(), C = job.cont;
+    const gpu = new Float32Array(padRows(N) * ROW * 4), f64 = new Float64Array(2 * N);
+    let len = N, escaped = false, n0 = 0, zx = null, zy = null;
+    if (C && C.n < N){ n0 = C.n; gpu.set(C.gpu.subarray(0, 4 * n0)); f64.set(C.f64.subarray(0, 2 * n0)); }
     if (job.mode === 'double'){
-      const cx = job.cx, cy = job.cy; let x = 0, y = 0;
-      for (let n = 0; n < N; n++){
-        out[2*n] = x; out[2*n+1] = y; const x2 = x*x, y2 = y*y;
+      const cx = job.cx, cy = job.cy; let x = n0 ? +C.x : 0, y = n0 ? +C.y : 0;
+      for (let n = n0; n < N; n++){
+        putD(gpu, f64, n, x, y);
+        const x2 = x * x, y2 = y * y;
         if (x2 + y2 > 4){ len = n + 1; escaped = true; break; }
-        y = 2*x*y + cy; x = x2 - y2 + cx;
-        if ((n & 65535) === 65535) yield n / N;
+        y = 2 * x * y + cy; x = x2 - y2 + cx;
+        if ((n & 32767) === 32767) yield 0.8 * n / N;
       }
+      zx = String(x); zy = String(y);
     } else {
-      const P = BigInt(job.P), cx = BigInt(job.cx), cy = BigInt(job.cy), four = 4n << P;
-      const S = P - 50n, INV = 1 / 1125899906842624; let x = 0n, y = 0n;
-      for (let n = 0; n < N; n++){
-        out[2*n] = Number(x >> S) * INV; out[2*n+1] = Number(y >> S) * INV;
-        const x2 = (x*x) >> P, y2 = (y*y) >> P;
-        if (x2 + y2 > four){ len = n + 1; escaped = true; break; }
-        const xy = (x*y) >> P; x = x2 - y2 + cx; y = (xy << 1n) + cy;
-        if ((n & 2047) === 2047) yield n / N;
+      // two P-bit products per step: Re z^2 = (x + y)(x - y), Im z^2 = 2xy; the escape test uses the doubles
+      const Pn = job.P, P = BigInt(Pn), P1 = P - 1n, cx = BigInt(job.cx), cy = BigInt(job.cy);
+      const S = BigInt(Pn - 100), INV = P2(-100); let x = n0 ? BigInt(C.x) : 0n, y = n0 ? BigInt(C.y) : 0n;
+      for (let n = n0; n < N; n++){
+        const xd = Number(x >> S) * INV, yd = Number(y >> S) * INV;
+        putB(gpu, f64, n, x, y, Pn, xd, yd);
+        if (xd * xd + yd * yd > 4){ len = n + 1; escaped = true; break; }
+        const re = ((x + y) * (x - y)) >> P; y = ((x * y) >> P1) + cy; x = re + cx;
+        if ((n & 2047) === 2047) yield 0.8 * (n - n0) / (N - n0);
       }
+      zx = x.toString(); zy = y.toString();
     }
-    return { orbit: out, len, escaped, ms: Date.now() - t0 };
+    return { gpu, f64, len, escaped, rows: padRows(len), ms: Date.now() - t0, zx: escaped ? null : zx, zy: escaped ? null : zy };
+  }
+
+  // BLA table, extended to second order (bivariate quadratic approximation). Level l (1..L) entry k covers
+  // the 2^l steps starting at reference index 1 + k*2^l:  d' = A d + B c + C d^2 + D d c + E c^2.
+  // One step is exactly A = 2 Z, B = 1, C = 1, D = E = 0; merging x (first) then y, dropping 3rd-order terms:
+  //   A = Ay Ax,  B = Ay Bx + By,  C = Ay Cx + Cy Ax^2,  D = Ay Dx + 2 Cy Ax Bx + Dy Ax,
+  //   E = Ay Ex + Cy Bx^2 + Dy Bx + Ey,  R = min(Rx, (Ry - |Bx| |c|) / |Ax|)
+  // R keeps every intermediate |d_k| below 2^l2eps |Z_k|; the dropped terms are then ~2^(2 l2eps) relative,
+  // below float32 rounding for l2eps = -11.5, so skips stay valid far into the nonlinear regime where a
+  // linear table (needing |d| < 2^-24 |Z|) forces single steps.
+  // Each entry is two texels in each table: uB1 = (A, B), (C, D); uB2 = (eA, eB, R, eE), (E, eC, eD).
+  function* buildBla(f, len, lc, l2eps, p0){
+    const t0 = Date.now(), M = len - 2;
+    const off = new Int32Array(24), cnt = new Int32Array(24);
+    let L = 0, total = 0;
+    while (L < 23 && Math.floor(M / 2 ** (L + 1)) >= 1){ L++; cnt[L] = Math.floor(M / 2 ** L); off[L] = total; total += cnt[L]; }
+    const rows = padRows(2 * total), t1 = new Float32Array(rows * ROW * 4), t2 = new Float32Array(rows * ROW * 4);
+    if (!L) return { t1, t2, off, cnt, levels: 0, total: 0, rows, lc, ms: 0 };
+    // extended complex numbers at o[i..i+2] = (re, im, exponent), max(|re|, |im|) in [1, 2) or exactly 0
+    const nrm = (o, i) => {
+      const m = Math.max(Math.abs(o[i]), Math.abs(o[i + 1]));
+      if (m === 0 || !(m < Infinity)){ o[i] = 0; o[i + 1] = 0; o[i + 2] = 0; return; }
+      if (m >= 1 && m < 2) return;
+      const k = Math.floor(Math.log2(m)), q = P2(-k); o[i] *= q; o[i + 1] *= q; o[i + 2] += k;
+      const m2 = Math.max(Math.abs(o[i]), Math.abs(o[i + 1])); if (m2 >= 2){ o[i] *= 0.5; o[i + 1] *= 0.5; o[i + 2]++; } else if (m2 < 1){ o[i] *= 2; o[i + 1] *= 2; o[i + 2]--; }
+    };
+    const isz = (a, i) => a[i] === 0 && a[i + 1] === 0;
+    const mul = (o, i, a, ia, b, ib) => { const x = a[ia] * b[ib] - a[ia + 1] * b[ib + 1], y = a[ia] * b[ib + 1] + a[ia + 1] * b[ib]; o[i] = x; o[i + 1] = y; o[i + 2] = a[ia + 2] + b[ib + 2]; nrm(o, i); };
+    const add = (o, i, a, ia) => {          // o += a
+      if (isz(a, ia)) return;
+      const dd = a[ia + 2] - o[i + 2];
+      if (isz(o, i) || dd > 64){ o[i] = a[ia]; o[i + 1] = a[ia + 1]; o[i + 2] = a[ia + 2]; return; }
+      if (dd < -64) return;
+      const q = P2(dd); o[i] += a[ia] * q; o[i + 1] += a[ia + 1] * q; nrm(o, i);
+    };
+    const lgx = (a, i) => isz(a, i) ? -Infinity : a[i + 2] + 0.5 * Math.log2(a[i] * a[i] + a[i + 1] * a[i + 1]);
+    // entry layout (16 doubles): A 0, B 3, C 6, D 9, E 12, R 15
+    const lev0 = (m, o) => { // single step at index m: A = 2 Z_m, B = 1, C = 1, R = eps |Z_m|
+      const zx = f[2 * m], zy = f[2 * m + 1];
+      o.fill(0); o[3] = 1; o[6] = 1;
+      if (zx === 0 && zy === 0){ o[15] = -Infinity; return; }
+      o[0] = 2 * zx; o[1] = 2 * zy; o[2] = 0;
+      const mg = Math.max(Math.abs(zx), Math.abs(zy));
+      if (mg < 2 ** -900){ const k = Math.floor(Math.log2(mg)), h = Math.trunc(-k / 2); o[0] = 2 * zx * P2(h) * P2(-k - h); o[1] = 2 * zy * P2(h) * P2(-k - h); o[2] = k; }
+      nrm(o, 0); o[15] = l2eps + lgx(o, 0) - 1;
+    };
+    const X = new Float64Array(16), Y = new Float64Array(16), O = new Float64Array(16), T = new Float64Array(3), U = new Float64Array(3);
+    let pr = null, doneN = 0;
+    for (let l = 1; l <= L; l++){
+      const nl = cnt[l], cur = new Float64Array(16 * nl);
+      for (let k = 0; k < nl; k++){
+        if (l === 1){ lev0(1 + 2 * k, X); lev0(2 + 2 * k, Y); }
+        else { X.set(pr.subarray(32 * k, 32 * k + 16)); Y.set(pr.subarray(32 * k + 16, 32 * k + 32)); }
+        O.fill(0);
+        mul(O, 0, Y, 0, X, 0);                                   // A = Ay Ax
+        mul(O, 3, Y, 0, X, 3); add(O, 3, Y, 3);                  // B = Ay Bx + By
+        mul(O, 6, Y, 0, X, 6); mul(T, 0, X, 0, X, 0); mul(T, 0, Y, 6, T, 0); add(O, 6, T, 0);   // C = Ay Cx + Cy Ax^2
+        mul(O, 9, Y, 0, X, 9); mul(T, 0, X, 0, X, 3); mul(T, 0, Y, 6, T, 0); T[2]++; add(O, 9, T, 0);
+        mul(T, 0, Y, 9, X, 0); add(O, 9, T, 0);                 // D = Ay Dx + 2 Cy Ax Bx + Dy Ax
+        mul(O, 12, Y, 0, X, 12); mul(T, 0, X, 3, X, 3); mul(T, 0, Y, 6, T, 0); add(O, 12, T, 0);
+        mul(T, 0, Y, 9, X, 3); add(O, 12, T, 0); add(O, 12, Y, 12);   // E = Ay Ex + Cy Bx^2 + Dy Bx + Ey
+        // validity radius (log2)
+        const lAx = lgx(X, 0), lBx = lgx(X, 3) + lc;
+        let r = Y[15] > lBx ? Y[15] + Math.log2(1 - P2(lBx - Y[15])) - lAx : -Infinity;
+        if (X[15] < r) r = X[15];
+        O[15] = r; cur.set(O, 16 * k);
+        // export
+        const id = 8 * (off[l] + k), ex = i => isz(O, i) ? -1e6 : O[i + 2];
+        t1[id] = O[0]; t1[id + 1] = O[1]; t1[id + 2] = O[3]; t1[id + 3] = O[4];
+        t1[id + 4] = O[6]; t1[id + 5] = O[7]; t1[id + 6] = O[9]; t1[id + 7] = O[10];
+        t2[id] = ex(0); t2[id + 1] = ex(3); t2[id + 2] = r === -Infinity ? -1e30 : (r === Infinity ? 1e30 : r); t2[id + 3] = ex(12);
+        t2[id + 4] = O[12]; t2[id + 5] = O[13]; t2[id + 6] = ex(6); t2[id + 7] = ex(9);
+        if ((++doneN & 32767) === 0) yield p0 + (1 - p0) * doneN / total;
+      }
+      pr = cur;
+    }
+    return { t1, t2, off, cnt, levels: L, total, rows, lc, ms: Date.now() - t0 };
+  }
+
+  return function* run(job){
+    if (job.type === 'ref'){
+      const r = yield* refOrbit(job);
+      r.bla = yield* buildBla(r.f64, r.len, job.lc, job.l2eps, 0.8);
+      return r;
+    }
+    return { bla: yield* buildBla(job.f64, job.len, job.lc, job.l2eps, 0) };
   };
 }
+
 const RefEngine = (() => {
-  const workerSrc = 'const refCore=(' + refCoreFactory.toString() + ')();\n' +
-    'onmessage=e=>{const job=e.data,g=refCore(job);let r,last=0;while(!(r=g.next()).done){const t=Date.now();if(t-last>120){postMessage({id:job.id,progress:r.value});last=t}}postMessage({id:job.id,done:true,res:r.value},[r.value.orbit.buffer])};';
-  let url = null, worker = null, job = null, mainGen = null, onDone = null, onProg = null, useWorker = true;
+  const workerSrc = 'const run=(' + engineFactory.toString() + ')();\n' +
+    'const xfer=v=>{const a=[];if(v.gpu)a.push(v.gpu.buffer);if(v.f64)a.push(v.f64.buffer);if(v.bla)a.push(v.bla.t1.buffer,v.bla.t2.buffer);return a};\n' +
+    'onmessage=e=>{const job=e.data,g=run(job);let r,last=0;while(!(r=g.next()).done){const t=Date.now();if(t-last>100){postMessage({id:job.id,progress:r.value});last=t}}postMessage({id:job.id,done:true,res:r.value},xfer(r.value))};';
+  let url = null, worker = null, spare = null, job = null, mainGen = null, useWorker = true;
   try { url = URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })); } catch (e) { useWorker = false; }
-  const localCore = refCoreFactory();
+  const localRun = engineFactory();
+  // one idle worker is kept warm (started, and once used, JIT-compiled) so a new reference does not wait for
+  // thread start-up; a busy worker is terminated to cancel its job
+  function warm(){ if (useWorker && !spare) try { spare = new Worker(url); } catch (e) { spare = null; } }
   function cancel(){ if (worker){ worker.terminate(); worker = null; } mainGen = null; job = null; }
   function start(j, done, prog){
-    cancel(); job = j; onDone = done; onProg = prog;
+    cancel(); job = j;
     if (useWorker){
       try {
-        worker = new Worker(url);
-        worker.onmessage = e => { const m = e.data; if (!job || m.id !== job.id) return; if (m.done){ const jj = job; job = null; worker.terminate(); worker = null; onDone(jj, m.res); } else onProg(m.progress); };
-        worker.onerror = () => { worker && worker.terminate(); worker = null; useWorker = false; const jj = job; job = null; start(jj, done, prog); };
-        worker.postMessage(j); return;
+        worker = spare || new Worker(url); spare = null;
+        worker.onmessage = e => { const m = e.data; if (!job || m.id !== job.id) return; if (m.done){ const jj = job; job = null; if (spare) spare.terminate(); spare = worker; spare.onmessage = null; worker = null; done(jj, m.res); } else prog(m.progress); };
+        worker.onerror = ev => { ev.preventDefault && ev.preventDefault(); if (worker) worker.terminate(); worker = null; if (spare){ spare.terminate(); spare = null; } useWorker = false; const jj = job; job = null; if (jj) start(jj, done, prog); };
+        worker.postMessage(j, j.f64 ? [j.f64.buffer] : []); setTimeout(warm, 0); return;
       } catch (e) { useWorker = false; }
     }
     // fallback: run on the main thread in 8 ms slices so the page stays responsive
-    mainGen = localCore(j); const g = mainGen;
-    const step = () => { if (mainGen !== g) return; const t = performance.now(); let r; while (performance.now() - t < 8){ r = g.next(); if (r.done){ const jj = job; job = null; mainGen = null; onDone(jj, r.value); return; } } onProg(r.value); setTimeout(step, 0); };
+    const g = mainGen = localRun(j);
+    const step = () => { if (mainGen !== g) return; const t = performance.now(); let r; while (performance.now() - t < 8){ r = g.next(); if (r.done){ const jj = job; job = null; mainGen = null; done(jj, r.value); return; } } prog(r.value); setTimeout(step, 0); };
     setTimeout(step, 0);
   }
-  return { start, cancel, busy: () => !!job, current: () => job, usesWorker: () => useWorker };
+  warm();
+  return { start, cancel, busy: () => !!job, usesWorker: () => useWorker };
 })();
 
 /* =====================================================================
@@ -314,57 +476,221 @@ const RefEngine = (() => {
 const VERT = `#version 300 es
 void main(){ vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); gl_Position = vec4(p, 0.0, 1.0); }`;
 
-// Per-pixel perturbation iteration. Deltas are kept as d * 2^e: while |delta| is far
-// below float32's range (deep zooms), d is a normal-sized number and e an integer
-// exponent ("scaled mode"); once |delta| > 2^-80 it is stored directly. Pixels are
-// rebased onto the reference (d = z, n = 0) when |z| < |d| or the orbit runs out,
-// which removes perturbation glitches without needing extra reference points.
+// Per-pixel perturbation with BLA skipping. The delta is a float32 mantissa d with an integer
+// exponent e (value d * 2^e). While |delta| < 2^-80 ("scaled" mode) the exponent is tracked
+// explicitly; above that d holds the value itself and e = 0. Pixels are rebased onto the start
+// of the reference (d = z, n = 0) when |z| < |d| or the reference runs out (Zhuoran's method),
+// which removes perturbation glitches without extra reference points. Output (float targets):
+// smooth escape time, log2 distance estimate in pixels, normal angle, loop steps executed.
 const COMPUTE = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uRef; uniform int uRefLen; uniform int uMaxIter;
-uniform vec2 uDcOff; uniform float uStep; uniform int uE0; uniform vec2 uHalf; uniform float uBail;
+uniform sampler2D uRef, uB1, uB2, uBase;
+uniform int uRefLen, uMaxIter, uE0, uLv, uSkip;
+#ifdef LINES
+// whole screen lines at explicit coordinates (motion reuse). uLine: per recomputed line (position, the previous
+// frame's neighbouring lines on either side, weight); uCross: per distinct position on the other axis (position,
+// its line in the previous frame or -1)
+uniform sampler2D uLine, uCross, uOld; uniform int uSwap, uGuess; uniform float uDL, uGLde;
+#endif
+uniform int uLvOff[24], uLvCnt[24];
+uniform vec2 uDcOff, uHalf, uJit, uC;
+uniform float uStep, uBail;
 out vec4 o;
-vec2 refAt(int n){ return texelFetch(uRef, ivec2(n & 2047, n >> 11), 0).xy; }
-vec2 cm(vec2 a, vec2 b){ return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
 const float BIG = 4294967296.0, INVBIG = 2.3283064365386963e-10;
+vec2 cm(vec2 a, vec2 b){ return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
+int ex2(float m){ return ((floatBitsToInt(m) >> 23) & 255) - 127; }                 // floor(log2 m) for m > 0
+int vexp(vec2 v){ return ex2(max(abs(v.x), abs(v.y))); }
+float p2(int k){ return k < -126 ? 0.0 : intBitsToFloat((min(k, 127) + 127) << 23); } // 2^k
+float p2r(float k){ return intBitsToFloat(max(int(k) + 127, 0) << 23); }          // 2^k for a reference exponent (k <= 127): same as p2
+vec4 tex(sampler2D s, int i){ return texelFetch(s, ivec2(i & 2047, i >> 11), 0); }
+// v * 2^ev = a * 2^ea + b * 2^eb, with v normalised
+void fe2(vec2 a, int ea, vec2 b, int eb, out vec2 v, out int ev){
+  bool za = a.x == 0.0 && a.y == 0.0, zb = b.x == 0.0 && b.y == 0.0;
+  if (za && zb){ v = vec2(0.0); ev = 0; return; }
+  if (za) ea = eb - 400; if (zb) eb = ea - 400;
+  int m = max(ea, eb); vec2 s = a * p2(ea - m) + b * p2(eb - m);
+  if (s.x == 0.0 && s.y == 0.0){ v = s; ev = 0; return; }
+  int k = vexp(s); v = s * p2(-k); ev = m + k;
+}
+// store a new delta, choosing scaled or direct representation
+void setD(vec2 v, int ev, vec2 dcU, inout vec2 d, inout int e, inout vec2 dcs, inout bool sc){
+  if (v.x == 0.0 && v.y == 0.0){ d = vec2(0.0); return; }
+  if (ev > -80){ sc = false; d = v * p2(ev); e = 0; dcs = dcU * p2(uE0); }
+  else { sc = true; d = v; e = ev; dcs = dcU * p2(uE0 - ev); }
+}
+// log2 |d * 2^e|, without underflow
+float lgd(vec2 d, int e){ int kd = vexp(d); vec2 dn = d * p2(-kd); return float(e + kd) + 0.5 * log2(max(dot(dn, dn), 1e-30)); }
+// Linear single steps (scaled path) need |d| < 2^EPS |Z|: the neglected d^2 is then below 2^(EPS-1) of
+// 2 Z d, under float32 rounding. Table skips are second order and valid up to |d| < 2^EPSQ |Z| along the
+// skipped steps (must match L2EPS in the script).
+const float EPS = -22.0, EPSQ = -11.5;
+// try the longest valid BLA skip starting at reference index n (ld = log2 |delta|)
+bool blaTry(inout vec2 d, inout int e, inout vec2 dcs, inout bool sc, inout int n, inout int it, inout vec2 dm, inout int dg, vec2 dcU, float ld){
+  int k0 = n - 1;
+  int maxL = k0 == 0 ? uLv : min(uLv, ex2(float(k0 & -k0)));
+  if (maxL < 1) return false;
+  int lo = 0, hi = maxL, id = 0; vec4 t2 = vec4(0.0);
+  while (lo < hi){                      // validity is monotone in the level: binary search
+    int mid = (lo + hi + 1) >> 1, idx = k0 >> mid;
+    bool ok = idx < uLvCnt[mid] && it + (1 << mid) <= uMaxIter;
+    vec4 t; int ii = 2 * (uLvOff[mid] + idx);
+    if (ok){ t = tex(uB2, ii); ok = ld < t.z; }
+    if (ok){ lo = mid; id = ii; t2 = t; } else hi = mid - 1;
+  }
+  if (lo < 1) return false;
+  vec4 t1 = tex(uB1, id), t3 = tex(uB1, id + 1), t4 = tex(uB2, id + 1);
+  // d' = A d + B c + C d^2 + D d c + E c^2, each term as mantissa * 2^exponent
+  int kd = vexp(d), ed = e + kd; vec2 dn = d * p2(-kd);
+  bool dz = d.x == 0.0 && d.y == 0.0, cz = dcU.x == 0.0 && dcU.y == 0.0;
+  int xA = dz ? -1000000 : int(t2.x) + ed, xB = cz ? -1000000 : int(t2.y) + uE0, xC = dz ? -1000000 : int(t4.z) + 2 * ed;
+  int xD = dz || cz ? -1000000 : int(t4.w) + ed + uE0, xE = cz ? -1000000 : int(t2.w) + 2 * uE0;
+  int m = max(max(max(xA, xB), max(xC, xD)), xE);
+  vec2 v = cm(t1.xy, dn) * p2(xA - m) + cm(t1.zw, dcU) * p2(xB - m) + cm(t3.xy, cm(dn, dn)) * p2(xC - m)
+         + cm(t3.zw, cm(dn, dcU)) * p2(xD - m) + cm(t4.xy, cm(dcU, dcU)) * p2(xE - m);
+  if (v.x == 0.0 && v.y == 0.0) d = v;
+  else { int kv = vexp(v); setD(v * p2(-kv), m + kv, dcU, d, e, dcs, sc); }
+#ifdef DE
+  // dz/dc through the skip: the second-order terms change it by < 2^(EPSQ+1) relative, invisible in the estimate
+  fe2(cm(t1.xy, dm), int(t2.x) + dg, t1.zw, int(t2.y) + uE0, dm, dg);
+#endif
+  n += 1 << lo; it += 1 << lo;
+  return true;
+}
 void main(){
-  vec2 dc = uDcOff + (gl_FragCoord.xy - uHalf) * uStep;      // pixel offset from reference, in units of 2^uE0
-  int e = uE0; bool scaled = e < -80;
-  vec2 d = vec2(0.0), dcs = dc, dcN = scaled ? vec2(0.0) : dc * exp2(float(e));
-  float fe = exp2(float(e));
-  int n = 0, it = 0; vec2 z = vec2(0.0); float r2 = 0.0; bool esc = false;
+#ifdef FLOATDATA
+  if (uSkip != 0){
+    // adaptive anti-aliasing: where the settled image is smooth (escape time varies by < 0.35 between
+    // neighbours, far from the boundary) or deep inside the set, an extra sample adds nothing: reuse it
+    ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uBase, 0) - 1;
+    vec4 c = texelFetch(uBase, p, 0), a = texelFetch(uBase, min(p + ivec2(1, 0), mx), 0), b = texelFetch(uBase, max(p - ivec2(1, 0), ivec2(0)), 0);
+    vec4 f = texelFetch(uBase, min(p + ivec2(0, 1), mx), 0), g = texelFetch(uBase, max(p - ivec2(0, 1), ivec2(0)), 0);
+    float lo = min(min(a.x, b.x), min(f.x, g.x)), hi = max(max(a.x, b.x), max(f.x, g.x));
+    bool smoothPx = max(hi, c.x) <= 0.0 || (lo > 0.0 && c.x > 0.0 && max(hi - c.x, c.x - lo) < 0.35
 #ifdef DE
-  vec2 dm = vec2(0.0); int dg = uE0;                          // dz/dc * 2^uE0 = dm * 2^dg (extended exponent)
+      && min(min(min(a.y, b.y), min(f.y, g.y)), c.y) > 1.5
 #endif
-  while (it < uMaxIter){
-    vec2 Z = refAt(n);
-    z = scaled ? Z : Z + d;
-    r2 = dot(z, z);
-    if (r2 > uBail){ esc = true; break; }
-#ifdef DE
-    dm = 2.0 * cm(z, dm) + vec2(exp2(float(uE0 - dg)), 0.0);
-    float mm = max(abs(dm.x), abs(dm.y));
-    if (mm > BIG){ dm *= INVBIG; dg += 32; } else if (mm < INVBIG && mm > 0.0){ dm *= BIG; dg -= 32; }
+    );
+    // skipped samples are marked (w < 0) and not accumulated: the pixel keeps the average of its own samples
+    if (smoothPx){ o = vec4(0.0, 0.0, 0.0, -1.0); return; }
+  }
 #endif
-    if (scaled){
-      d = 2.0 * cm(Z, d) + cm(d, d) * fe + dcs;
-      n++; it++;
-      if (max(abs(d.x), abs(d.y)) > BIG){ d *= INVBIG; dcs *= INVBIG; e += 32; fe = exp2(float(e)); }
-      if (e > -80 || n >= uRefLen - 1){ float k = exp2(float(e)); d *= k; dcN = dcs * k; scaled = false; }
-    } else {
-      if (dot(z, z) < dot(d, d) || n >= uRefLen - 1){ d = z; n = 0; Z = vec2(0.0); }
-      d = cm(2.0 * Z + d, d) + dcN;
-      n++; it++;
+#ifdef LINES
+  ivec2 fq = ivec2(gl_FragCoord.xy);
+  vec4 lk = texelFetch(uLine, ivec2(fq.y, 0), 0); vec2 cu = texelFetch(uCross, ivec2(fq.x, 0), 0).rg;
+  if (uGuess != 0 && cu.y >= 0.0 && lk.y >= 0.0 && lk.z >= 0.0){
+    // solid guessing: the previous frame has samples on both sides, at most a few pixels apart.
+    // Both inside the set: inside. Both escaping, far from the boundary by the distance estimate (no
+    // filament can pass between them) and on the same band: interpolate. Anything else is computed.
+    ivec2 pa = uSwap != 0 ? ivec2(int(lk.y), int(cu.y)) : ivec2(int(cu.y), int(lk.y));
+    ivec2 pb = uSwap != 0 ? ivec2(int(lk.z), int(cu.y)) : ivec2(int(cu.y), int(lk.z));
+    vec4 a = texelFetch(uOld, pa, 0), b = texelFetch(uOld, pb, 0);
+    if (a.x <= 0.0 && b.x <= 0.0){ o = vec4(0.0, 0.0, 0.0, 0.5 * (a.w + b.w)); return; }
+    if (a.x > 0.0 && b.x > 0.0 && min(a.y, b.y) + uDL > uGLde && abs(a.x - b.x) < 2.0){
+      o = vec4(mix(a.x, b.x, lk.w), mix(a.y, b.y, lk.w) + uDL, lk.w < 0.5 ? a.z : b.z, 0.5 * (a.w + b.w)); return;
     }
   }
-  if (!esc){ o = vec4(0.0, 0.0, 0.0, float(it));
-#ifndef FLOATDATA
+  vec2 dcU = uDcOff + (uSwap != 0 ? vec2(lk.x, cu.x) : vec2(cu.x, lk.x)) * uStep;
+#else
+  vec2 dcU = uDcOff + (gl_FragCoord.xy + uJit - uHalf) * uStep;   // pixel offset from the reference, units of 2^uE0
+#endif
+#ifdef PER
+  const bool sc = false; const int e = 0;                          // shallow: the direct representation always suffices
+#else
+  bool sc = uE0 < -80; int e = sc ? uE0 : 0;
+#endif
+  vec2 d = vec2(0.0), dcs = sc ? dcU : dcU * p2(uE0);
+  int n = 0, it = 0, work = 0; vec2 z = vec2(0.0); float r2 = 0.0; bool esc = false, inside = false;
+  vec2 dm = vec2(0.0); int dg = uE0;                               // dz/dc * 2^uE0 = dm * 2^dg
+  float dk = 1.0;                                                  // p2(uE0 - dg), kept up to date whenever dg changes
+#ifdef PER
+  vec2 zs = vec2(1e30); int save = 4, ms = 0;                     // periodicity (shallow views only)
+  {                                                                // main cardioid and period-2 bulb
+    vec2 c = uC + dcU * p2(uE0); float xq = c.x - 0.25, q = xq * xq + c.y * c.y; vec2 c1 = c + vec2(1.0, 0.0);
+    if (q * (q + xq) < 0.25 * c.y * c.y - 1e-6 || dot(c1, c1) < 0.0625 - 1e-6) inside = true;
+  }
+#endif
+  while (!inside && it < uMaxIter){
+    work++;
+    vec4 R = tex(uRef, n);
+#ifndef PER
+    if (sc){
+      int ez = int(R.z), ldi = e + vexp(d);
+      bool endRef = n >= uRefLen - 1;
+      // small delta: skip ahead with the table if possible, else (|delta| < 2^EPS |Z|) one linear step
+      if (!endRef && n > 0 && uLv > 0 && it + 2 <= uMaxIter && float(ldi) + 1.5 < R.w + EPSQ && blaTry(d, e, dcs, sc, n, it, dm, dg, dcU, lgd(d, e))){ dk = p2(uE0 - dg); continue; }
+      if (!endRef && ez > -100 && float(ldi) + 1.5 < R.w + EPS){
+        vec2 Z = R.xy * p2(ez);
+#ifdef DE
+        dm = 2.0 * cm(Z, dm) + vec2(dk, 0.0);
+        { float mm = max(abs(dm.x), abs(dm.y)); if (mm > BIG){ dm *= INVBIG; dg += 32; dk = p2(uE0 - dg); } else if (mm < INVBIG && mm > 0.0){ dm *= BIG; dg -= 32; dk = p2(uE0 - dg); } }
+#endif
+        d = 2.0 * cm(Z, d) + dcs; n++; it++;
+        if (max(abs(d.x), abs(d.y)) > BIG){ d *= INVBIG; dcs *= INVBIG; e += 32; if (e > -80){ d *= p2(e); e = 0; dcs = dcU * p2(uE0); sc = false; } }
+        continue;
+      }
+      // exact extended-exponent step (reference near 0, or end of reference)
+      vec2 Zm = R.xy;
+      if (n > 0 && (endRef || R.w < float(ldi))){
+        vec2 v; int ev; fe2(Zm, ez, d, e, v, ev); setD(v, ev, dcU, d, e, dcs, sc);
+        n = 0; if (!sc) continue; Zm = vec2(0.0); ez = 0;
+      }
+#ifdef DE
+      { vec2 zf; int ze; fe2(Zm, ez, d, e, zf, ze); fe2(2.0 * cm(zf, dm), ze + dg, vec2(1.0, 0.0), uE0, dm, dg); dk = p2(uE0 - dg); }
+#endif
+      { vec2 t; int te; fe2(2.0 * cm(Zm, d), ez + e, cm(d, d), 2 * e, t, te); vec2 v; int ev; fe2(t, te, dcU, uE0, v, ev); setD(v, ev, dcU, d, e, dcs, sc); }
+      n++; it++;
+      continue;
+    }
+#endif
+    vec2 Z = R.xy * p2r(R.z);
+    z = Z + d; r2 = dot(z, z);
+    if (r2 > uBail){ esc = true; break; }
+#ifdef PER
+    {
+      // Brent cycle detection, accepted only when the cycle is attracting (|multiplier| < 0.9). The multiplier
+      // is only needed when the orbit returns: it is then computed by running the candidate cycle again.
+      vec2 q = z - zs;
+      if (dot(q, q) < 1e-13){
+        vec2 c = uC + dcU * p2(uE0), y = zs, w = vec2(1.0, 0.0); int ew = 0;
+        for (int k = ms; k < it; k++){
+          w = 2.0 * cm(w, y); y = cm(y, y) + c; float wm = max(abs(w.x), abs(w.y));
+          if (wm > 1e6){ w *= 1e-6; ew++; } else if (wm < 1e-6 && wm > 0.0){ w *= 1e6; ew--; }
+        }
+        work += (it - ms) >> 2;
+        if (ew < 0 || (ew == 0 && dot(w, w) < 0.81)){ inside = true; break; }
+        save = it;                                                 // repelling: start a new window
+      }
+      if (it >= save){ zs = z; ms = it; save = it * 2; }
+    }
+#endif
+    float lzr = R.w, dd = dot(d, d);
+    if (r2 < dd || n >= uRefLen - 1){ d = z; n = 0; Z = vec2(0.0); lzr = -1e30; }
+#ifndef PER
+    // the table test below implies |d|^2 < 2^-23 |Z|^2, hence 2^22 |d|^2 < |z|^2: a cheap first gate that
+    // rejects the (common) non-linear steps without the exponent extraction
+    if (dd * 4194304.0 < r2 && n > 0 && uLv > 0 && it + 2 <= uMaxIter && float(vexp(d)) + 1.5 < lzr + EPSQ && blaTry(d, e, dcs, sc, n, it, dm, dg, dcU, lgd(d, 0))){ dk = p2(uE0 - dg); continue; }
+#endif
+#ifdef DE
+    dm = 2.0 * cm(z, dm) + vec2(dk, 0.0);
+#ifdef PER
+    // shallow: dm >= ~1 (the + 1 term is p2(uE0 - uE0) = 1 at the start), so only overflow needs guarding; branch-free
+    { float mm = max(abs(dm.x), abs(dm.y)); bool bg = mm > BIG; dm *= bg ? INVBIG : 1.0; dk *= bg ? INVBIG : 1.0; dg += bg ? 32 : 0; }
+#else
+    { float mm = max(abs(dm.x), abs(dm.y)); if (mm > BIG){ dm *= INVBIG; dg += 32; dk = p2(uE0 - dg); } else if (mm < INVBIG && mm > 0.0){ dm *= BIG; dg -= 32; dk = p2(uE0 - dg); } }
+#endif
+#endif
+    d = cm(2.0 * Z + d, d) + dcs; n++; it++;
+  }
+  if (!esc){
+#ifdef FLOATDATA
+    o = vec4(0.0, 0.0, 0.0, float(work));
+#else
     o = vec4(0.0);
 #endif
-    return; }
+    return;
+  }
   float lz = 0.5 * log2(r2);                                    // log2|z|
-  float mu = float(it) + 1.0 - log2(lz / (0.25 * log2(uBail))); // continuous escape time
-  mu = max(mu, 1e-3);
+  float mu = max(float(it) + 1.0 - log2(lz / (0.25 * log2(uBail))), 1e-3);   // continuous escape time
   float lde = 0.0, ang = 0.0;
 #ifdef DE
   // distance estimate |z| ln|z| / |dz/dc|, in pixels, as log2
@@ -372,7 +698,7 @@ void main(){
   vec2 u = cm(z, vec2(dm.x, -dm.y)); ang = atan(u.y, u.x);
 #endif
 #ifdef FLOATDATA
-  o = vec4(mu, lde, ang, float(it));
+  o = vec4(mu, lde, ang, float(work));
 #else
   float v = min(floor(mu * 64.0), 16777215.0);
   float r = floor(v / 65536.0), g = floor((v - r * 65536.0) / 256.0), b = v - r * 65536.0 - g * 256.0;
@@ -380,12 +706,12 @@ void main(){
 #endif
 }`;
 
-const COMPOSITE = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uL0, uL1, uLut;
-uniform vec4 uX0, uX1; uniform vec3 uS0, uS1;
-uniform int uMap; uniform float uDensity, uOffset, uDE, uLight, uLightAng; uniform vec3 uInterior, uBg;
-out vec4 o;
+// Colouring, shared by the display and accumulation passes. All colour math is in linear light:
+// the palette texture is sRGB-encoded, so the GPU linearises it when sampling.
+const COLOR = `
+uniform sampler2D uLut;
+uniform int uMap; uniform float uDensity, uOffset, uDE, uLight, uLightAng, uGlow, uBase, uRelief, uDpr, uGlaze; uniform vec3 uInterior;
+uniform sampler2D uGz; uniform int uGzOn; uniform vec4 uGzX;
 vec4 decode(vec4 v){
 #ifdef FLOATDATA
   return v;
@@ -393,64 +719,310 @@ vec4 decode(vec4 v){
   return vec4((v.r * 16711680.0 + v.g * 65280.0 + v.b * 255.0) / 64.0, v.a * 32.0 - 16.0, 0.0, 0.0);
 #endif
 }
-vec3 colorOf(vec4 raw){
+vec3 pal(float t){ return texture(uLut, vec2(t, 0.5)).rgb; }
+// Colour of one sample, in linear light. The escape-time field is treated as a glossy surface: its gradient direction
+// (the angle of z / (dz/dc)) gives the normal, steeper close to the boundary; filaments thinner than a pixel are inked,
+// with a soft halo of light around them; highlights roll off toward white instead of clipping.
+// Glaze relief (rel): the colour scale itself, log2 of the escape time above the view's lowest, is a height field;
+// its slope across neighbouring pixels (g, per screen point) embosses every band edge and grain of filament.
+vec3 colorRel(vec4 raw, vec2 g, bool rel){
   vec4 d = decode(raw);
   if (d.x <= 0.0) return uInterior;
-  float t = uMap == 0 ? d.x * 0.02 : (uMap == 1 ? sqrt(d.x) * 0.18 : log2(d.x + 1.0) * 0.45);
-  vec3 c = texture(uLut, vec2(t * uDensity + uOffset, 0.5)).rgb;
-  if (uDE > 0.0){ float k = smoothstep(-3.0, 2.5, d.y); c *= mix(1.0, 0.1 + 0.9 * k, uDE); }
+  float x = max(d.x - uBase, 0.0);
+  float t = (uMap == 0 ? x * 0.02 : (uMap == 1 ? sqrt(x) * 0.18 : log2(x + 1.0) * 0.42)) * uDensity + uOffset;
+  vec3 base = pal(t), c = base;
+  float near = 0.0, k = 1.0;
+  if (uDE > 0.0){
+    k = smoothstep(-2.5, 2.0, d.y);
+    float f = mix(1.0, 0.07 + 0.93 * k, uDE); c = mix(uInterior * 1.5, c, f * f * sqrt(f));
+    near = exp2(-0.55 * max(d.y + 0.5, 0.0)) * smoothstep(-3.5, -0.75, d.y);
+  }
 #ifdef FLOATDATA
-  if (uLight > 0.0){ vec2 nn = vec2(cos(d.z), sin(d.z)); vec2 l = vec2(cos(uLightAng), sin(uLightAng)); float s = (dot(nn, l) + 1.4) / 2.4; c *= mix(1.0, 0.3 + 1.0 * s, uLight); }
+  if (uLight > 0.0){
+    float tilt = 0.45 + 1.5 * (1.0 - smoothstep(-1.0, 6.0, d.y));
+    vec3 N = normalize(vec3(cos(d.z) * tilt, sin(d.z) * tilt, 1.0));
+    vec3 L = normalize(vec3(cos(uLightAng), sin(uLightAng), 1.15)), H = normalize(L + vec3(0.0, 0.0, 1.0));
+    float df = max(dot(N, L), 0.0), sp = pow(max(dot(N, H), 0.0), 64.0), rim = pow(1.0 - N.z, 1.6);
+    float gloss = k * (1.0 - smoothstep(2.5, 6.5, d.y));          // no broad sheen on the wide smooth fields
+    vec3 hue = pal(t + 0.15); hue /= max(max(hue.r, hue.g), hue.b) + 1e-4;   // highlights carry the palette's light
+    vec3 lit = c * (0.24 + 0.16 * N.z + 0.95 * df) + (sp * mix(vec3(1.0), hue, 0.45) * 0.8 + rim * 0.22 * pal(t + 0.37)) * gloss;
+    c = mix(c, lit, uLight);
+  }
+  if (rel){
+    vec2 q = g * (uRelief * 10.0); float ql = length(q); if (ql > 5.0) q *= 5.0 / ql;
+    vec3 n = normalize(vec3(-q, 1.0)), L = normalize(vec3(cos(uLightAng), sin(uLightAng), 0.9)), H = normalize(L + vec3(0.0, 0.0, 1.0));
+    float lam = max(dot(n, L), 0.0), sh = (0.22 + lam) / (0.22 + L.z);          // flat ground keeps its brightness
+    float sp = pow(max(dot(n, H), 0.0), 36.0);
+    c = c * mix(1.0, sh, min(uRelief * 1.5, 1.0)) + sp * uRelief * 0.34 * mix(vec3(1.0), base, 0.5);
+  }
 #endif
+  vec3 gw = pal(t + 0.08); gw = pow(gw / max(max(max(gw.r, gw.g), gw.b), 0.4), vec3(1.4));   // brightened hue (dark tones stay dark)
+  c += uGlow * near * gw * 0.9;
+  float m = max(max(c.r, c.g), c.b);
+  if (m > 0.78){ float s = 0.78 + 0.22 * (1.0 - exp(-(m - 0.78) * 4.5)); c *= s / m; c = mix(c, vec3(s), min((m - 0.78) * 0.45, 0.45)); }
   return c;
 }
-vec4 layer(sampler2D tex, vec4 X, vec3 S, vec2 q){
-  if (X.w < 0.5) return vec4(0.0);
-  vec2 t = q * X.x + X.yz;
-  if (t.x < 0.0 || t.y < 0.0 || t.x >= S.x || t.y >= S.y || t.y < S.z) return vec4(0.0);
-  ivec2 mx = ivec2(S.xy) - 1;
-  if (X.x > 1.4){
-    int k = X.x > 2.5 ? 3 : 2; vec3 acc = vec3(0.0);
+vec3 colorOf(vec4 raw){ return colorRel(raw, vec2(0.0), false); }
+#ifdef FLOATDATA
+// Glaze: where detail is finer than a pixel (neighbouring samples jump across the palette), a smooth glaze covers
+// the grain: the colour of the local mean escape time, lit by the slope of that smooth field, under a clear coat.
+// The glaze map (half resolution: mean escape time, mean deviation, share escaped) is built once per data layer.
+vec4 gzI = vec4(0.0); vec2 gzG = vec2(0.0); bool gzV = false;
+void glazePrep(vec2 q){
+  gzV = false; if (uGzOn == 0 || uGlaze <= 0.0) return;
+  vec2 g = (q * uGzX.x + uGzX.yz) * 0.5 - 0.5; ivec2 i = ivec2(floor(g)), mx = textureSize(uGz, 0) - 1; vec2 f = g - vec2(i);
+  vec4 a = texelFetch(uGz, clamp(i, ivec2(0), mx), 0), b = texelFetch(uGz, clamp(i + ivec2(1, 0), ivec2(0), mx), 0);
+  vec4 c = texelFetch(uGz, clamp(i + ivec2(0, 1), ivec2(0), mx), 0), e = texelFetch(uGz, clamp(i + 1, ivec2(0), mx), 0);
+  if (min(min(a.y, b.y), min(c.y, e.y)) < 0.0) return;                // too little escapes here
+  vec4 m = mix(mix(a, b, f.x), mix(c, e, f.x), f.y);
+  float x = max(m.x - uBase, 0.0);
+  gzI = vec4(m.x, m.y, 1.0, 0.0); gzG = m.zw / ((x + 1.0) * 0.6931472) * (uGzX.x * uDpr); gzV = true;   // slope of log2 height, per screen point
+}
+vec3 glazed(vec4 d, vec3 cp){
+  if (!gzV || d.x <= 0.0) return cp;
+  float x = max(d.x - uBase, 0.0);
+  float dt = (uMap == 0 ? 0.02 : (uMap == 1 ? 0.09 / sqrt(x + 1.0) : 0.6059 / (x + 1.0))) * uDensity;   // d(colour)/d(escape time)
+  float gm = smoothstep(0.05, 0.3, gzI.y * dt) * uGlaze;
+  if (gm <= 0.003) return cp;
+  vec3 cg = colorRel(vec4(gzI.x, d.yzw), gzG, true);
+  vec3 L = normalize(vec3(cos(uLightAng), sin(uLightAng), 0.9)), H = normalize(L + vec3(0.0, 0.0, 1.0));
+  vec3 n = normalize(vec3(-gzG * (2.0 + uRelief * 8.0), 1.0));
+  float coat = pow(max(dot(n, H), 0.0), 80.0) * 0.32 + pow(1.0 - n.z, 2.0) * 0.08;     // clear-coat sheen on the glaze
+  return mix(cp, cg, gm * 0.88) + coat * gm * mix(vec3(1.0), cg, 0.3);
+}
+float hgt(float mu, float h0){ return mu > 0.0 ? log2(max(mu - uBase, 0.0) + 1.0) : h0; }
+// colour of a sample whose relief slope g (per screen point) is already known
+vec3 shadeG(vec4 d, vec2 g){ if (d.x <= 0.0) return colorOf(d); return glazed(d, uRelief > 0.0 ? colorRel(d, g, true) : colorOf(d)); }
+// four samples in a 2x2 arrangement (a, b on one row, c, e on the next) spaced sx, sy layer texels apart, s layer texels
+// per screen pixel: bilinear colour, with the relief slope taken from the four samples themselves (no extra reads)
+vec3 shade4(vec4 a, vec4 b, vec4 c, vec4 e, float sx, float sy, vec2 w, float s){
+  float h0 = hgt(max(max(a.x, b.x), max(c.x, e.x)), 0.0);
+  float ha = hgt(a.x, h0), hb = hgt(b.x, h0), hc = hgt(c.x, h0), he = hgt(e.x, h0);
+  vec2 g = vec2(sx > 0.0 ? 0.5 * (hb - ha + he - hc) / sx : 0.0, sy > 0.0 ? 0.5 * (hc - ha + he - hb) / sy : 0.0) * (s * uDpr);
+  return mix(mix(shadeG(a, g), shadeG(b, g), w.x), mix(shadeG(c, g), shadeG(e, g), w.x), w.y);
+}
+// colour of texel p of a data layer, with the glaze relief from its four neighbours (s: layer texels per screen pixel)
+vec3 shadeAt(sampler2D tx, ivec2 p, ivec2 mx, float s){
+  vec4 d = texelFetch(tx, p, 0);
+  if (d.x <= 0.0) return colorOf(d);
+  if (uRelief <= 0.0) return glazed(d, colorOf(d));
+  float h0 = hgt(d.x, 0.0);
+  vec2 g = vec2(hgt(texelFetch(tx, min(p + ivec2(1, 0), mx), 0).x, h0) - hgt(texelFetch(tx, max(p - ivec2(1, 0), ivec2(0)), 0).x, h0),
+                hgt(texelFetch(tx, min(p + ivec2(0, 1), mx), 0).x, h0) - hgt(texelFetch(tx, max(p - ivec2(0, 1), ivec2(0)), 0).x, h0));
+  return glazed(d, colorRel(d, g * (0.5 * s * uDpr), true));
+}
+#else
+vec3 shadeAt(sampler2D tx, ivec2 p, ivec2 mx, float s){ return colorOf(texelFetch(tx, p, 0)); }
+vec3 shade4(vec4 a, vec4 b, vec4 c, vec4 e, float sx, float sy, vec2 w, float s){ return mix(mix(colorOf(a), colorOf(b), w.x), mix(colorOf(c), colorOf(e), w.x), w.y); }
+void glazePrep(vec2 q){}
+#endif
+vec3 toLin(vec3 c){ return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
+vec3 toSrgb(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+`;
+
+// Display: accumulated anti-aliased image when the view is settled; otherwise the newest data
+// layer (reprojected, so zooming never stretches a stale image beyond its exact geometry), the
+// last settled image where it is sharper, and finished full-resolution tiles fading in on top.
+const COMPOSITE = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uF, uB, uAcc, uFade, uTX, uTY; uniform int uXT;
+uniform vec4 uXF, uXA; uniform vec2 uSF, uSA, uSB; uniform int uHB, uAM, uAccSrgb; uniform float uAK, uT, uVig; uniform vec3 uBg;
+out vec4 o;
+` + COLOR + `
+vec3 dataAt(sampler2D t, vec2 p, ivec2 mx, float s){ return shadeAt(t, clamp(ivec2(p), ivec2(0), mx), mx, s); }
+bool layerF(vec2 q, out vec3 c){
+  c = vec3(0.0);
+  if (uXF.w < 0.5) return false;
+  vec2 t = q * uXF.x + uXF.yz;
+  if (t.x < 0.0 || t.y < 0.0 || t.x >= uSF.x || t.y >= uSF.y){
+    // motion layers are one frame behind the view: extend their edge over the thin band that is not covered yet
+    if (uXT == 1 && all(greaterThan(t, -0.06 * uSF)) && all(lessThan(t, 1.06 * uSF))) t = clamp(t, vec2(0.0), uSF - 0.01);
+    else return false;
+  }
+  ivec2 mx = ivec2(uSF) - 1; float s = uXF.x;
+  if (uXT == 1){
+    // motion layer: samples sit at known, irregular positions; per column/row the tables give the two
+    // nearest distinct samples (layer columns) and their positions, interpolated linearly (never blocky).
+    ivec2 i = clamp(ivec2(t), ivec2(0), mx);
+    vec4 tx = texelFetch(uTX, ivec2(i.x, 0), 0), ty = texelFetch(uTY, ivec2(i.y, 0), 0);
+    vec2 x = t - 0.5 * uSF, sp = vec2(tx.w - tx.z, ty.w - ty.z);
+    vec2 w = vec2(sp.x > 0.0 ? clamp((x.x - tx.z) / sp.x, 0.0, 1.0) : 0.0, sp.y > 0.0 ? clamp((x.y - ty.z) / sp.y, 0.0, 1.0) : 0.0);
+    // linear even where samples are dense: their positions shift by fractions of a pixel from frame to frame,
+    // and nearest-sample display would make fine edges crawl while moving
+    ivec2 a = ivec2(tx.x, ty.x), b = ivec2(tx.y, ty.y);
+    c = shade4(texelFetch(uF, a, 0), texelFetch(uF, ivec2(b.x, a.y), 0), texelFetch(uF, ivec2(a.x, b.y), 0), texelFetch(uF, b, 0), sp.x, sp.y, w, s);
+  } else if (s > 1.4){
+    int k = s > 2.5 ? 3 : 2; vec3 a = vec3(0.0);
     for (int j = 0; j < 3; j++){ if (j >= k) break; for (int i = 0; i < 3; i++){ if (i >= k) break;
-      vec2 p = t + (vec2(float(i), float(j)) + 0.5 - 0.5 * float(k)) * (X.x / float(k));
-      acc += colorOf(texelFetch(tex, clamp(ivec2(p), ivec2(0), mx), 0)); } }
-    return vec4(acc / float(k * k), 1.0);
-  }
-  if (X.x < 0.95){
-    vec2 p = t - 0.5; vec2 f = fract(p); ivec2 i0 = ivec2(floor(p));
-    vec3 a = colorOf(texelFetch(tex, clamp(i0, ivec2(0), mx), 0));
-    vec3 b = colorOf(texelFetch(tex, clamp(i0 + ivec2(1, 0), ivec2(0), mx), 0));
-    vec3 c = colorOf(texelFetch(tex, clamp(i0 + ivec2(0, 1), ivec2(0), mx), 0));
-    vec3 d = colorOf(texelFetch(tex, clamp(i0 + ivec2(1, 1), ivec2(0), mx), 0));
-    return vec4(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 1.0);
-  }
-  return vec4(colorOf(texelFetch(tex, clamp(ivec2(t), ivec2(0), mx), 0)), 1.0);
+      a += dataAt(uF, t + (vec2(float(i), float(j)) + 0.5 - 0.5 * float(k)) * (s / float(k)), mx, s); } }
+    c = a / float(k * k);
+  } else if (s < 0.95){
+    vec2 p = t - 0.5, f = fract(p); ivec2 b = ivec2(floor(p));
+    c = shade4(texelFetch(uF, clamp(b, ivec2(0), mx), 0), texelFetch(uF, clamp(b + ivec2(1, 0), ivec2(0), mx), 0), texelFetch(uF, clamp(b + ivec2(0, 1), ivec2(0), mx), 0), texelFetch(uF, clamp(b + 1, ivec2(0), mx), 0), 1.0, 1.0, f, s);
+  } else c = dataAt(uF, t, mx, s);
+  return true;
+}
+bool layerA(vec2 q, out vec3 c){
+  c = vec3(0.0);
+  if (uXA.w < 0.5) return false;
+  vec2 t = q * uXA.x + uXA.yz;
+  if (t.x < 0.0 || t.y < 0.0 || t.x >= uSA.x || t.y >= uSA.y) return false;
+  vec4 v = texture(uAcc, t / uSA); c = v.rgb / max(v.a, 1e-3); if (uAccSrgb == 1) c = toLin(c);
+  return true;
 }
 void main(){
-  vec2 q = gl_FragCoord.xy;
-  vec4 a = layer(uL0, uX0, uS0, q);
-  if (a.w < 0.5) a = layer(uL1, uX1, uS1, q);
-  o = vec4(a.w > 0.5 ? a.rgb : uBg, 1.0);
+  vec2 q = gl_FragCoord.xy; vec3 c; glazePrep(q);
+  if (uAM == 1){ vec4 v = texelFetch(uAcc, ivec2(q), 0); c = v.rgb / max(v.a, 1e-3); if (uAccSrgb == 1) c = toLin(c); }
+  else {
+    vec3 cf, ca; bool hf = layerF(q, cf), ha = uAM == 2 && layerA(q, ca);
+    float wa = ha ? smoothstep(0.9, 0.99, uXA.x / min(uXF.x, 1.0)) : 0.0;   // fade, not switch, from the anti-aliased history
+    c = hf ? mix(cf, ca, wa) : (ha ? ca : uBg);
+    if (uHB == 1){ float a = texelFetch(uFade, ivec2(q / uT), 0).r; if (a > 0.0) c = mix(c, dataAt(uB, q, ivec2(uSB) - 1, 1.0), a); }
+  }
+  { float r = length((q / uSA - 0.5) * vec2(uSA.x / uSA.y, 1.0)); c *= 1.0 - uVig * smoothstep(0.3, 1.1, r); }   // soft vignette
+  uvec2 u = uvec2(q); uint h = u.x * 1973u + u.y * 9277u + 0x9e3779b9u; h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+  float dith = (float(h & 65535u) + float(h >> 16)) / 65535.0 - 1.0;   // triangular, +-1 LSB
+  o = vec4(toSrgb(c) + dith / 255.0, 1.0);
+}`;
+
+// Motion reuse: each pixel of the new frame comes from a recomputed row, a recomputed column, or the
+// previous frame (at the row and column chosen for it). Source < 0 means recomputed line number -1-source;
+// recomputed lines are evaluated once per distinct coordinate of the other axis.
+const GATHER = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uF, uCB, uRB, uCI, uRI; uniform float uDL;
+out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 r = texelFetch(uRI, ivec2(p.y, 0), 0).rg, c = texelFetch(uCI, ivec2(p.x, 0), 0).rg;   // (source, distinct-position index)
+  if (r.x < 0.0) o = texelFetch(uRB, ivec2(int(c.y), int(-r.x) - 1), 0);
+  else if (c.x < 0.0) o = texelFetch(uCB, ivec2(int(r.y), int(-c.x) - 1), 0);
+  else { o = texelFetch(uF, ivec2(int(c.x), int(r.x)), 0); if (o.x > 0.0) o.y += uDL; }   // distance estimate is in pixels: rescale
+}`;
+
+// Accumulation: colour of one (jittered) full-resolution sample, added into the accumulator.
+// Alpha sums the sample weights of each pixel (skipped samples are not added); the composite divides by it.
+const ACCUM = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uB; uniform int uAccSrgb, uFirst, uSplat; uniform float uR; uniform vec2 uJ;
+out vec4 o;
+` + COLOR + `
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 r = texelFetch(uB, p, 0); glazePrep(gl_FragCoord.xy);
+#ifdef FLOATDATA
+  if (uFirst == 0 && uSplat == 1){
+    // sample reuse: every pass is a full grid shifted by uJ, so the samples of the neighbours that fall inside this
+    // pixel's tent filter (radius uR) count too, weighted by the filter; skipped samples (w < 0) do not count
+    ivec2 s = ivec2(uJ.x > 0.0 ? -1 : 1, uJ.y > 0.0 ? -1 : 1), mx = textureSize(uB, 0) - 1;
+    vec4 a = vec4(0.0);
+    for (int k = 0; k < 4; k++){
+      ivec2 d = ivec2(k & 1, k >> 1) * s, q = p + d;
+      if (any(lessThan(q, ivec2(0))) || any(greaterThan(q, mx))) continue;
+      vec2 t = max(1.0 - abs(vec2(d) + uJ) / uR, 0.0); float w = t.x * t.y;
+      if (w <= 0.0) continue;
+      vec4 rq = k == 0 ? r : texelFetch(uB, q, 0);
+      if (rq.w < 0.0) continue;
+      vec3 cq = shadeAt(uB, q, mx, 1.0); a += vec4((uAccSrgb == 1 ? toSrgb(cq) : cq) * w, w);
+    }
+    if (a.w <= 0.0) discard;
+    o = a; return;
+  }
+  if (uFirst == 0 && r.w < 0.0) discard;
+#endif
+  vec3 c = shadeAt(uB, p, textureSize(uB, 0) - 1, 1.0); o = vec4(uAccSrgb == 1 ? toSrgb(c) : c, 1.0);
+}`;
+
+// Statistics per screen tile, from the preview: mean loop steps, escaped share, share escaping in
+// the top half of the iteration budget, latest escape. Read back asynchronously (pixel-pack buffer).
+const REDUCE = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uSrc; uniform vec2 uTile, uSize; uniform float uTop;
+out vec4 o;
+void main(){
+  vec2 p0 = floor(gl_FragCoord.xy) * uTile, ext = min(p0 + uTile, uSize) - p0;
+  if (ext.x <= 0.0 || ext.y <= 0.0){ o = vec4(0.0, 0.0, 0.0, -1.0); return; }
+  float wk = 0.0, es = 0.0, tp = 0.0, mx = 0.0, mn = 4e6;
+  for (int j = 0; j < 10; j++) for (int i = 0; i < 10; i++){
+    vec4 v = texelFetch(uSrc, ivec2(p0 + (vec2(float(i), float(j)) + 0.5) * ext / 10.0), 0);
+    wk += v.w; if (v.x > 0.0){ es += 1.0; float it = floor(v.x); mx = max(mx, it); mn = min(mn, v.x); if (it > uTop) tp += 1.0; }
+  }
+  // z: the lowest escape time (integer part; 0 when nothing escaped) and the share escaping late (fraction)
+  o = vec4(wk / 100.0, es / 100.0, (es > 0.0 ? floor(mn) : 0.0) + tp * 0.0099, mx);
+}`;
+
+// Glaze map, step 1 (half resolution): mean escape time of the escaped samples in a 3x3 block, their mean absolute
+// deviation, and the share escaped; step 2: separable blur (weighted by that share)
+const GZX = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uSrc; out vec4 o;
+void main(){
+  ivec2 c = ivec2(gl_FragCoord.xy) * 2, mx = textureSize(uSrc, 0) - 1;
+  float v[9]; float s = 0.0, n = 0.0;
+  for (int k = 0; k < 9; k++){ float m = texelFetch(uSrc, clamp(c + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), mx), 0).x; v[k] = m; if (m > 0.0){ s += m; n += 1.0; } }
+  if (n == 0.0){ o = vec4(0.0); return; }
+  float mean = s / n, dv = 0.0; for (int k = 0; k < 9; k++) if (v[k] > 0.0) dv += abs(v[k] - mean);
+  float w = n / 9.0; o = vec4(mean * w, dv / n * w, w, 0.0);
+}`;
+const GZF = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uSrc; out vec4 o;
+float mn(ivec2 p, ivec2 mx, float d){ vec4 v = texelFetch(uSrc, clamp(p, ivec2(0), mx), 0); return v.z > 0.05 ? v.x / v.z : d; }
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uSrc, 0) - 1; vec4 v = texelFetch(uSrc, p, 0);
+  if (v.z < 0.5){ o = vec4(0.0, -1.0, 0.0, 0.0); return; }
+  float m = v.x / v.z;
+  o = vec4(m, v.y / v.z, (mn(p + ivec2(1, 0), mx, m) - mn(p - ivec2(1, 0), mx, m)) * 0.25, (mn(p + ivec2(0, 1), mx, m) - mn(p - ivec2(0, 1), mx, m)) * 0.25);
+}`;
+const GZB = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uSrc; uniform ivec2 uDir; uniform float uStep; out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy), mx = textureSize(uSrc, 0) - 1; vec4 a = vec4(0.0); float ws = 0.0;
+  for (int k = -4; k <= 4; k++){ float w = exp(-float(k * k) / 7.0); a += texelFetch(uSrc, clamp(p + uDir * int(float(k) * uStep), ivec2(0), mx), 0) * w; ws += w; }
+  o = a / ws;
 }`;
 
 const Shaders = (gl, floatData) => {
-  const cache = new Map();
-  function compile(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()){ const log = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error('Shader compile failed: ' + log); } return s; }
-  function program(key, fragSrc, defines){
+  const cache = new Map(); let vert = null;
+  gl.getExtension('KHR_parallel_shader_compile');
+  // link() only submits the sources: the driver compiles them in the background (in parallel where it can),
+  // and nothing waits until program() first asks for the result
+  function compile(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+  function link(key, fragSrc, defines){
     if (cache.has(key)) return cache.get(key);
     const head = defines.map(d => '#define ' + d).join('\n') + '\n';
-    const fs = fragSrc.replace('#version 300 es\n', '#version 300 es\n' + head);
-    const p = gl.createProgram(); gl.attachShader(p, compile(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('Program link failed: ' + gl.getProgramInfoLog(p));
+    const fs = compile(gl.FRAGMENT_SHADER, fragSrc.replace('#version 300 es\n', '#version 300 es\n' + head));
+    if (!vert) vert = compile(gl.VERTEX_SHADER, VERT);
+    const p = gl.createProgram(); gl.attachShader(p, vert); gl.attachShader(p, fs); gl.linkProgram(p);
+    const rec = { p, u: null, fs }; cache.set(key, rec); return rec;
+  }
+  function program(key, fragSrc, defines){
+    const rec = link(key, fragSrc, defines); if (rec.u) return rec;
+    const p = rec.p;
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()){
+      for (const s of [vert, rec.fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Shader compile failed: ' + gl.getShaderInfoLog(s));
+      throw new Error('Program link failed: ' + gl.getProgramInfoLog(p));
+    }
     const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++){ const info = gl.getActiveUniform(p, i); u[info.name] = gl.getUniformLocation(p, info.name); }
-    const rec = { p, u }; cache.set(key, rec); return rec;
+    for (let i = 0; i < n; i++){ const info = gl.getActiveUniform(p, i); u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name); }
+    rec.u = u; return rec;
   }
   const fd = floatData ? ['FLOATDATA'] : [];
+  // per: shallow-view variant (cycle detection, no table skips / extended exponent), compiled separately so that
+  // each variant carries only the code (and registers) it needs
+  const cKey = (de, per) => 'c' + (de ? 1 : 0) + (per ? 'p' : ''), cDef = (de, per) => [...(de ? ['DE'] : []), ...(per ? ['PER'] : []), ...fd];
+  const lKey = (de, per) => 'l' + (de ? 1 : 0) + (per ? 'p' : ''), lDef = (de, per) => [...(de ? ['DE'] : []), 'LINES', ...(per ? ['PER'] : []), ...fd];
   return {
-    compute: de => program('c' + (de ? 1 : 0), COMPUTE, de ? ['DE', ...fd] : fd),
+    // submit every program at once so they compile concurrently (the compute variants are large)
+    prepare(de){ for (const per of [false, true]){ link(cKey(de, per), COMPUTE, cDef(de, per)); if (floatData) link(lKey(de, per), COMPUTE, lDef(de, per)); }
+      link('composite', COMPOSITE, fd); link('accum', ACCUM, fd);
+      if (floatData){ link('reduce', REDUCE, []); link('gather', GATHER, []); link('gzx', GZX, []); link('gzb', GZB, []); link('gzf', GZF, []); } },
+    compute: (de, per) => program(cKey(de, per), COMPUTE, cDef(de, per)),
+    lines: (de, per) => program(lKey(de, per), COMPUTE, lDef(de, per)),
+    gather: () => program('gather', GATHER, []),
     composite: () => program('composite', COMPOSITE, fd),
-    reset: () => cache.clear()
+    accum: () => program('accum', ACCUM, fd),
+    reduce: () => program('reduce', REDUCE, []), gzx: () => program('gzx', GZX, []), gzb: () => program('gzb', GZB, []), gzf: () => program('gzf', GZF, [])
   };
 };
 
@@ -458,35 +1030,67 @@ const Shaders = (gl, floatData) => {
    COLOUR ENGINE: palettes baked into a 1024×1 lookup texture (repeat)
    ===================================================================== */
 const PALETTES = [
+  { id: 'aurora', name: 'Aurora', stops: ['#02040c', '#062a3f', '#0b7f86', '#36e0a4', '#d6ffbf', '#f4fff9', '#9d8cff', '#3b1f87', '#0a0626'] },
+  { id: 'nebula', name: 'Nebula', stops: ['#05020d', '#1f0b45', '#5a1d8c', '#c23a8e', '#ff7a6b', '#ffd59e', '#fff8ec', '#8fdcff', '#2a4fb5', '#0c0a35'] },
+  { id: 'abyss', name: 'Abyss', stops: ['#00050c', '#00203a', '#005f7a', '#00b3b0', '#8ff7e4', '#ffffff', '#5fd4ff', '#0c3f8f', '#020b2a'] },
+  { id: 'ember', name: 'Ember', stops: ['#120c14', '#1d2636', '#34505c', '#617a7c', '#9c958a', '#c9a17e', '#e2b48a', '#d68b52', '#b65e31', '#8a3722', '#5a1a16', '#2c0c0f'] },
+  { id: 'molten', name: 'Molten', stops: ['#060100', '#2e0700', '#801800', '#d9480f', '#ff9b3d', '#ffe1a0', '#fffaf0', '#ffb45e', '#a33a08', '#2a0600'] },
+  { id: 'gilded', name: 'Gilded', stops: ['#040405', '#18140c', '#4d3b17', '#b8892f', '#f2d384', '#fff6df', '#d8b25e', '#5c4416', '#120e08'] },
+  { id: 'opal', name: 'Opal', stops: ['#070814', '#23305e', '#4e86c4', '#a8e6f0', '#fbf6ff', '#f4b9da', '#b48cf2', '#4d3c9a', '#14102e'] },
+  { id: 'sakura', name: 'Sakura', stops: ['#0c040e', '#3a0f2f', '#922e63', '#ef77a2', '#ffd4e3', '#fff8fb', '#c6b2ff', '#5a3d9e', '#1b0f33'] },
+  { id: 'solstice', name: 'Solstice', stops: ['#0a0320', '#36106b', '#9b2a79', '#f25a5a', '#ffab4c', '#fff0b8', '#9fe8ff', '#2e63c8', '#0f1252'] },
+  { id: 'glacier', name: 'Glacier', stops: ['#01050c', '#0a2443', '#2766a8', '#83c9ff', '#effbff', '#b4c2ff', '#4a4fb0', '#151a52'] },
+  { id: 'verdant', name: 'Verdant', stops: ['#020604', '#0b2617', '#1f6a3b', '#6fc06a', '#e4f7b0', '#fffbe9', '#e0b45a', '#6b4618', '#160c04'] },
   { id: 'classic', name: 'Classic', stops: ['#000764', '#206bcb', '#edffff', '#ffaa00', '#000200', '#000764'] },
   { id: 'electric', name: 'Electric blue', stops: ['#01020a', '#06164a', '#1546c8', '#3fa0ff', '#c9f4ff', '#ffffff', '#5fc4ff', '#0e2f8f', '#01020a'] },
   { id: 'inferno', name: 'Inferno', stops: ['#000004', '#1b0c41', '#4a0c6b', '#781c6d', '#a52c60', '#cf4446', '#ed6925', '#fb9b06', '#f7d13d', '#fcffa4', '#000004'] },
   { id: 'neon', name: 'Neon', stops: ['#06000f', '#ff2bd6', '#1a0033', '#00f0ff', '#02101a', '#b6ff3b', '#10002a', '#06000f'] },
   { id: 'cosmic', name: 'Cosmic', stops: ['#000000', '#0b1033', '#23195e', '#5d2a8c', '#c2408f', '#ff8a6b', '#ffe3b0', '#7ae0ff', '#173a7a', '#000000'] },
-  { id: 'rainbow', name: 'Rainbow', stops: ['#ff004d', '#ff8a00', '#ffe600', '#3dff6e', '#00d9ff', '#3f5bff', '#c43dff', '#ff004d'] },
-  { id: 'mono', name: 'Monochrome', stops: ['#000000', '#f4f4f4', '#000000'] },
+  { id: 'rainbow', name: 'Prism', stops: ['#ff004d', '#ff8a00', '#ffe600', '#3dff6e', '#00d9ff', '#3f5bff', '#c43dff', '#ff004d'] },
   { id: 'plasma', name: 'Plasma', stops: ['#0d0887', '#4c02a1', '#7e03a8', '#a92395', '#cc4778', '#e56b5d', '#f89441', '#fdc328', '#f0f921', '#0d0887'] },
+  { id: 'mono', name: 'Monochrome', stops: ['#000000', '#f4f4f4', '#000000'] },
   { id: 'custom', name: 'Custom gradient', stops: null }
 ];
 const ColorEngine = (() => {
   const W = 1024, px = new Uint8Array(W * 4);
   const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  // interpolate in linear light, write sRGB
   const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-  const srgb = c => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
+  const enc = c => { c = Math.min(1, Math.max(0, c)); return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; };
+  const srgb = c => Math.round(255 * enc(c));
+  // OKLab: a perceptual space, so blends keep their brightness and hue (no muddy or greyish midpoints)
+  const toOk = ([r, g, b]) => { const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s]; };
+  const fromOk = ([L, a, b]) => { const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s]; };
+  const pts = stops => { const p = stops.map(h => toOk(hex(h).map(lin))); if (p.length > 2 && stops[0] === stops[stops.length - 1]) p.pop(); return p; };
+  // closed Catmull-Rom spline through the stops: the gradient flows through every colour with no kinks or flat spots
+  function sample(p, t){
+    const n = p.length, x = ((t % 1) + 1) % 1 * n, k = Math.floor(x), f = x - k, f2 = f * f, f3 = f2 * f;
+    const P = i => p[((k + i) % n + n) % n];
+    const a = P(-1), b = P(0), c = P(1), d = P(2);
+    return [0, 1, 2].map(j => 0.5 * (2 * b[j] + (-a[j] + c[j]) * f + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * f2 + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * f3));
+  }
   function bake(stops){
-    const cs = stops.map(s => hex(s).map(lin)); const n = cs.length - 1;
-    for (let i = 0; i < W; i++){ const t = i / W * n, k = Math.min(n - 1, Math.floor(t)), f = t - k; const s = f * f * (3 - 2 * f);
-      for (let j = 0; j < 3; j++) px[i * 4 + j] = srgb(cs[k][j] + (cs[k + 1][j] - cs[k][j]) * s); px[i * 4 + 3] = 255; }
+    const p = pts(stops);
+    for (let i = 0; i < W; i++){ const o = sample(p, i / W); o[0] = Math.max(0, o[0]); const c = fromOk(o);
+      for (let j = 0; j < 3; j++) px[i * 4 + j] = srgb(c[j]); px[i * 4 + 3] = 255; }
     return px;
   }
-  function css(stops){ return 'linear-gradient(90deg,' + stops.join(',') + ')'; }
-  return { bake, css, W, hex };
+  const cssOf = c => 'rgb(' + c.map(srgb).join(',') + ')';
+  function css(stops){ const p = pts(stops), a = []; for (let i = 0; i <= 24; i++) a.push(cssOf(fromOk(sample(p, i / 24))) + ' ' + (i / 24 * 100).toFixed(1) + '%'); return 'linear-gradient(90deg,' + a.join(',') + ')'; }
+  // the interior: the palette's darkest colour, deepened (a tinted ink rather than flat black)
+  function ink(stops){ const p = pts(stops); let best = p[0]; for (const q of p) if (q[0] < best[0]) best = q; return fromOk([Math.min(best[0], 0.105) * 0.55, best[1] * 0.45, best[2] * 0.45]).map(v => Math.max(0, v)); }
+  // the interface accent: the most vivid bright colour of the palette
+  function accent(stops){ const p = pts(stops); let best = null, sc = -1;
+    for (let i = 0; i < 48; i++){ const q = sample(p, i / 48), ch = Math.hypot(q[1], q[2]), v = ch * 2.2 + (q[0] > 0.62 && q[0] < 0.93 ? 0.35 : 0) - Math.max(0, 0.55 - q[0]); if (v > sc){ sc = v; best = q; } }
+    if (best[0] < 0.7) best = [0.7, best[1], best[2]];
+    return fromOk(best).map(v => srgb(v)); }
+  return { bake, css, W, hex, lin, ink, accent };
 })();
 
 /* =====================================================================
    PRESETS (coordinates of nuclei and Misiurewicz points were solved by
-   Newton's method in 1300-bit arithmetic; see the Engine notes)
+   Newton's method in 1300-bit arithmetic)
    ===================================================================== */
 const PRESETS = [
   { name: 'Main cardioid', re: '-0.7', im: '0', h: '2.7', it: 'auto' },
@@ -498,7 +1102,8 @@ const PRESETS = [
   { name: 'Antenna, Misiurewicz M3,1', re: '-1.5436890126920763615708559718017479865252', im: '0', h: '1e-9', it: 'auto' },
   { name: 'Seahorse minibrot · 10^-15', re: '-0.7436438870371588707780645434', im: '0.1318259042053122928210973548', h: '3.2e-15', it: 'auto', it0: 12000 },
   { name: 'Deep spiral · 10^-100', re: '-0.77661059259970185656403950255299474932817032143986600096924365785204686090459870878696142803205041429132937443851811918717130', im: '0.13460896167502816605673727023305780954118749622040361733997923275543996926182434686374673753720867571346542156176411558667716', h: '4e-100', it: 'auto', it0: 16000 },
-  { name: 'Three-arm branch · 10^-300', re: '-0.1010963638456221610257854457386225654638054428262534838769311776607808407404705842748212198105167790334045319085567411939715461442609118823557039076803016157584181434354544823068106664029419378267411891607819526448995396995334466823393126699009817557150425206538866991861344333961600610562775385144259609560703568221643279956', im: '0.9562865108091415007710960577299774358098333365105291700343143215005246590657167325269784107873398072043444724926469284366752406567465722656200815719741551313831228054884443810571677870203738395055477279309548311953190385170024877917670113105649462054553485859930615004427397447762045980085973915977603864276670744042253335354', h: '3e-300', it: 'auto', it0: 5000 }
+  { name: 'Three-arm branch · 10^-300', re: '-0.1010963638456221610257854457386225654638054428262534838769311776607808407404705842748212198105167790334045319085567411939715461442609118823557039076803016157584181434354544823068106664029419378267411891607819526448995396995334466823393126699009817557150425206538866991861344333961600610562775385144259609560703568221643279956', im: '0.9562865108091415007710960577299774358098333365105291700343143215005246590657167325269784107873398072043444724926469284366752406567465722656200815719741551313831228054884443810571677870203738395055477279309548311953190385170024877917670113105649462054553485859930615004427397447762045980085973915977603864276670744042253335354', h: '3e-300', it: 'auto', it0: 5000 },
+  { name: 'Hidden minibrot · 10^-31', re: '-0.743643887037158704752191506114779778215256207948181289816884', im: '0.131825904205311970493132056385140678972952279328918966209128', h: '8.8e-32', it: 250000 }
 ];
 
 /* =====================================================================
@@ -508,88 +1113,154 @@ const $ = id => document.getElementById(id);
 const canvas = $('gl');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MIN_L = -3330, MAX_L = 3.5, L0 = Math.log2(2.7);   // ~1e-1002 to 11 units tall
+// Iterations: a hard maximum, plus a lower cap learned on this device (GPU stalls or a lost context lower it;
+// it expires after 12 hours, so a one-off stall does not limit the device for good).
+const MAX_ITER = 250000;
+const PIPE = 2, TILE = 128, FADE = 220, L2EPS = -11.5, NOJIT = [0, 0], ZERO24 = new Int32Array(24);
 const store = { get(k, d){ try { const v = localStorage.getItem('infinite.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v){ try { localStorage.setItem('infinite.' + k, JSON.stringify(v)); } catch (e) {} } };
 
 function fail(msg){ $('fallback').hidden = false; if (msg) $('fallbackMsg').textContent = msg; }
 let gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
-if (!gl){ fail(); }
+if (!gl){ fail(store.get('iterCap2', null) ? 'WebGL 2 is not available right now. The browser may have paused graphics for this page after a GPU reset: reload the page, or restart the browser if that does not help.' : undefined); }
 else {
 
 /* ---------- state ---------- */
 const view = { cx: 0n, cy: 0n, PC: 128, L: L0 };     // centre (fixed point, PC fractional bits), L = log2(view height)
-let viewSeq = 1, paramSeq = 1, lastChange = 0;
+let jumpSeq = 0, viewSeq = 1, paramSeq = 1, dataSeq = 1, colorSeq = 1, lastChange = 0, focus = null;
 const params = {
-  maxIter: 512, autoIter: true, bailExp: 16, de: true, deStr: 0.55, light: 0.35, lightAng: 45,
-  quality: 1, palette: 'classic', map: 0, density: 0, offset: 0, cycle: 0, interior: '#000000',
-  custom: ['#05010f', '#3b1a8f', '#ff5ec4', '#ffe9a8', '#1bd6ff']
+  maxIter: 512, autoIter: true, bailExp: 16, de: true, deStr: 0, light: 0.15, lightAng: 45, glow: 0, relief: 0.55, glaze: 0.85,
+  aa: 16, palette: 'nebula', map: 2, density: 0, offset: 0, cycle: reduceMotion ? 0 : 0.3, interior: '#000000', inkAuto: true,
+  custom: ['#05010f', '#3b1a8f', '#ff5ec4', '#ffe9a8', '#1bd6ff'], look: 3
 };
-Object.assign(params, store.get('params', {}));
+{ const sp = store.get('params', {});
+  // settings saved before the new look keep only what is not about colour
+  if (sp.look === 2){ for (const k of ['deStr', 'light', 'glow']) delete sp[k]; sp.look = 3; }   // the glaze became the default look
+  if (!(sp.look >= 2)) for (const k of ['palette', 'deStr', 'light', 'lightAng', 'glow', 'map', 'density', 'offset', 'cycle', 'interior', 'inkAuto', 'look']) delete sp[k];
+  Object.assign(params, sp); delete params.quality; }
+// wallpaper mode (#…&wall=1): the whole look travels in the link, so it opens the same anywhere (a wallpaper app has
+// its own storage); no interface, nothing saved, and the flow is drawn at about 30 frames per second
+const WALL_KEYS = { pal: 'palette', flow: 'cycle', map: 'map', den: 'density', off: 'offset', lt: 'light', la: 'lightAng', de: 'deStr', gl: 'glow', rf: 'relief', gz: 'glaze', aa: 'aa' };
+let wallMode = false, wallT = 0;
+{ const q = new URLSearchParams(location.hash.slice(1));
+  if (q.get('wall') === '1'){ wallMode = true;
+    for (const [k, key] of Object.entries(WALL_KEYS)){ const v = q.get(k); if (v == null) continue; if (key === 'palette'){ if (PALETTES.some(p => p.id === v && p.stops)) params.palette = v; } else if (Number.isFinite(+v)) params[key] = +v; }
+    if (![1, 4, 16, 64].includes(params.aa)) params.aa = 16; params.inkAuto = true; } }
+if (![1, 4, 16, 64].includes(params.aa)) params.aa = 16;
 let colorDirty = true, compDirty = true, cyclePhase = 0;
+// the colour scale starts at the lowest escape time in view, so the gradient spans the view at every depth;
+// it eases (rather than jumps) as you zoom, and snaps for a new location
+const tone = { base: 0, target: 0, jump: -1 };
+let iterCap = MAX_ITER;
+{ const c = store.get('iterCap2', null); if (c && c.n > 0 && Date.now() - c.t < 12 * 3600e3) iterCap = Math.max(5000, Math.min(MAX_ITER, c.n)); }
+params.maxIter = Math.max(64, Math.min(iterCap, params.maxIter | 0 || 512));
 
 function ensurePC(){ const need = Math.ceil(-view.L) + 96; if (need > view.PC){ const np = Math.ceil(need / 64) * 64; view.cx = Fixed.align(view.cx, view.PC, np); view.cy = Fixed.align(view.cy, view.PC, np); view.PC = np; } }
 function touchView(){ viewSeq++; lastChange = performance.now(); compDirty = true; urlDirty = true; wake(); }
 function addScaled(which, x, L){ if (!x) return; const li = Math.floor(L); const d = Fixed.fromNum(x * Fixed.pow2(L - li), li + view.PC); if (which === 0) view.cx += d; else view.cy += d; }
-function setView(re, im, L){ view.L = Math.min(MAX_L, Math.max(MIN_L, L)); view.PC = Math.max(128, Math.ceil((Math.ceil(-view.L) + 96) / 64) * 64); view.cx = Fixed.parseDec(re, view.PC) ?? 0n; view.cy = Fixed.parseDec(im, view.PC) ?? 0n; ensurePC(); touchView(); }
+function setView(re, im, L){ view.L = Math.min(MAX_L, Math.max(MIN_L, L)); view.PC = Math.max(128, Math.ceil((Math.ceil(-view.L) + 96) / 64) * 64); view.cx = Fixed.parseDec(re, view.PC) ?? 0n; view.cy = Fixed.parseDec(im, view.PC) ?? 0n; ensurePC(); focus = null; jumpSeq++; stats.valid = false; touchView();
+  if (refTex && !gl.isContextLost()) manageRef(); }   // start the new reference orbit now, not at the next frame
+const snapView = () => ({ cx: view.cx, cy: view.cy, PC: view.PC, L: view.L });
 
 /* ---------- GL resources ---------- */
-let floatData, sh, vao, refTex, lutTex, preview, full, canvasW = 1, canvasH = 1, cssW = 1, cssH = 1, maxTex;
-const ref = { cur: null, job: null, progress: 0, pad: null };
-let readBuf = null;
+let floatData, sh, vao, refTex, bla1Tex, bla2Tex, lutTex, fadeTex, redTex = null, redFbo = null, pbo = null, timerExt, maxTex;
+let W = 1, H = 1, cssW = 1, cssH = 1, NX = 1, NY = 1;
+let layers = [null, null], front = 0;
+const acc = { tex: null, fbo: null, view: null, seq: 0, pseq: 0, cseq: 0, n: 0, w: 1, h: 1 };
+const glz = { t: [], src: null, gen: -1, X: new Float32Array(4) };
+let fadeBuf = null, redBuf = null, tileArea = null;
+const stats = { seq: 0, pseq: 0, work: null, esc: null, mean: 0, escMean: 1, N: 1, valid: false };
+const ref = { cur: null, job: null, progress: 0, id: 0 };
+let job = null, jobQ = [], pass = null, lastGpuMs = 0, lastGpuExact = false, lastScale = 0;
 
-function makeLayer(w, h){
-  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  if (floatData) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w, h); else gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
-  const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  return { tex, fbo, tw: w, th: h, w, h, view: null, seq: 0, pseq: 0, done: 0, ok };
-}
-function freeLayer(l){ if (!l) return; gl.deleteTexture(l.tex); gl.deleteFramebuffer(l.fbo); }
+function newTex(filter, wrap){ const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap || gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; }
+function storageTex(ifmt, w, h, filter){ const t = newTex(filter); gl.texStorage2D(gl.TEXTURE_2D, 1, ifmt, w, h); return t; }
+function fboFor(tex){ const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { f, ok }; }
+function makeLayer(w, h){ const tex = storageTex(floatData ? gl.RGBA32F : gl.RGBA8, w, h, gl.NEAREST); const b = fboFor(tex);
+  const tX = floatData ? storageTex(gl.RGBA32F, w, 1, gl.NEAREST) : null, tY = floatData ? storageTex(gl.RGBA32F, h, 1, gl.NEAREST) : null;
+  return { tex, fbo: b.f, ok: b.ok, tw: w, th: h, w, h, view: null, seq: 0, pseq: 0, dseq: 0, jump: -1, X: null, Y: null, xt: false, tX, tY, full: false }; }
+function freeLayer(l){ if (!l) return; gl.deleteTexture(l.tex); gl.deleteFramebuffer(l.fbo); if (l.tX){ gl.deleteTexture(l.tX); gl.deleteTexture(l.tY); } }
+function upload4f(t, w, h, data){ gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, data); }
+function dropJob(){ for (const j of [job, ...jobQ]) if (j){ gl.deleteSync(j.fence); if (j.q) gl.deleteQuery(j.q); } job = null; jobQ = []; }
 
 function initGL(){
   floatData = !!gl.getExtension('EXT_color_buffer_float');
+  timerExt = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   sh = Shaders(gl, floatData);
   maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   vao = gl.createVertexArray();
-  refTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, refTex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  lutTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, lutTex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  try { sh.compute(params.de); sh.composite(); }
+  refTex = newTex(gl.NEAREST); bla1Tex = newTex(gl.NEAREST); bla2Tex = newTex(gl.NEAREST);
+  const z = new Float32Array(4); upload4f(refTex, 1, 1, z); upload4f(bla1Tex, 1, 1, z); upload4f(bla2Tex, 1, 1, z);
+  lutTex = newTex(gl.LINEAR, gl.REPEAT);
+  const all = () => { sh.prepare(params.de); sh.compute(params.de, false); sh.compute(params.de, true); sh.composite(); sh.accum(); if (floatData){ sh.reduce(); sh.lines(params.de, false); sh.lines(params.de, true); sh.gather(); } };
+  try { all(); }
   catch (e) {
-    if (floatData){ floatData = false; sh = Shaders(gl, false); try { sh.compute(params.de); sh.composite(); } catch (e2) { fail('The GPU rejected the fractal shader: ' + e2.message); throw e2; } }
+    if (floatData){ console.warn('INFINITE: float pipeline failed, using packed 8-bit fallback:', e.message); floatData = false; sh = Shaders(gl, false); try { all(); } catch (e2) { fail('The GPU rejected the fractal shader: ' + e2.message); throw e2; } }
     else { fail('The GPU rejected the fractal shader: ' + e.message); throw e; }
   }
-  preview = { front: null, back: null, inflight: null, scale: 0.25 };
-  full = { layer: null, inflight: null, rows: 16 };
-  ref.cur = null; colorDirty = true;
+  ref.cur = null; ref.job = null; job = null; jobQ = []; pass = null; colorDirty = true; layers = [null, null];
   resize(true);
 }
 
-/* ---------- sizing: device pixel ratio capped at 2, full layer scaled by quality ---------- */
+/* ---------- sizing: device pixel ratio up to 2, capped at ~5 megapixels ---------- */
 function resize(force){
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   cssW = Math.max(1, canvas.clientWidth); cssH = Math.max(1, canvas.clientHeight);
-  const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr));
-  if (!force && w === canvasW && h === canvasH && full.layer && full.q === params.quality) return;
-  canvasW = canvas.width = w; canvasH = canvas.height = h;
-  let q = params.quality; const cap = Math.min(maxTex, 8192);
-  while ((w * q > cap || h * q > cap || w * h * q * q > 16.8e6) && q > 0.5) q *= 0.75;
-  freeLayer(full.layer); freeLayer(preview.front); freeLayer(preview.back);
-  full.layer = makeLayer(Math.max(1, Math.round(w * q)), Math.max(1, Math.round(h * q))); full.q = params.quality; full.inflight = null;
-  const pw = Math.ceil(w / 2), ph = Math.ceil(h / 2);
-  preview.front = makeLayer(pw, ph); preview.back = makeLayer(pw, ph); preview.inflight = null;
-  if (!full.layer.ok || !preview.front.ok){
+  let w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr));
+  if (w * h > 5.2e6){ const k = Math.sqrt(5.2e6 / (w * h)); w = Math.round(w * k); h = Math.round(h * k); }
+  w = Math.min(w, maxTex); h = Math.min(h, maxTex);
+  if (!force && w === W && h === H && layers[0]) return;
+  W = canvas.width = w; H = canvas.height = h;
+  dropJob(); pass = null;
+  freeLayer(layers[0]); freeLayer(layers[1]);
+  layers = [makeLayer(W, H), makeLayer(W, H)]; front = 0;
+  if (!layers[0].ok || !layers[1].ok){
     if (floatData){ floatData = false; sh = Shaders(gl, false); return resize(true); }
-    fail('Could not allocate GPU render targets on this device.');
+    fail('Could not allocate GPU render targets on this device.'); return;
   }
-  readBuf = null; compDirty = true; wake();
+  for (const t of glz.t){ gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); } glz.t = []; glz.src = null;
+  if (floatData){ const gw = Math.ceil(W / 2), gh = Math.ceil(H / 2); for (let k = 0; k < 2; k++){ const tex = storageTex(gl.RGBA32F, gw, gh, gl.NEAREST); glz.t.push({ tex, fbo: fboFor(tex).f, w: gw, h: gh }); } }
+  if (acc.tex){ gl.deleteTexture(acc.tex); gl.deleteFramebuffer(acc.fbo); }
+  acc.tex = storageTex(floatData ? gl.RGBA16F : gl.RGBA8, W, H, gl.LINEAR); const ab = fboFor(acc.tex); acc.fbo = ab.f;
+  if (!ab.ok && floatData){ gl.deleteTexture(acc.tex); acc.tex = storageTex(gl.RGBA8, W, H, gl.LINEAR); acc.fbo = fboFor(acc.tex).f; acc.srgb = true; } else acc.srgb = !floatData;
+  acc.n = 0; acc.seq = 0; acc.w = W; acc.h = H;
+  NX = Math.ceil(W / TILE); NY = Math.ceil(H / TILE);
+  if (fadeTex) gl.deleteTexture(fadeTex);
+  fadeTex = storageTex(gl.R8, NX, NY, gl.NEAREST); fadeBuf = new Uint8Array(NX * NY);
+  tileArea = new Float64Array(NX * NY);
+  for (let ty = 0; ty < NY; ty++) for (let tx = 0; tx < NX; tx++) tileArea[ty * NX + tx] = Math.min(TILE, W - tx * TILE) * Math.min(TILE, H - ty * TILE);
+  stats.work = new Float32Array(NX * NY); stats.esc = new Float32Array(NX * NY); stats.seq = 0;
+  if (redTex){ gl.deleteTexture(redTex); gl.deleteFramebuffer(redFbo); gl.deleteBuffer(pbo); redTex = null; }
+  if (floatData){
+    redTex = storageTex(gl.RGBA32F, NX, NY, gl.NEAREST); redFbo = fboFor(redTex).f;
+    pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, NX * NY * 16, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    redBuf = new Float32Array(NX * NY * 4);
+  }
+  makeLineRes();
+  compDirty = true; wake();
+}
+// buffers for motion reuse: recomputed columns (H x KMAX) and rows (W x KMAX), plus per-line tables
+const KMAX = 384;
+let lineRes = null;
+// centre positions of an n-pixel axis of a layer h pixels tall, in full-resolution pixel units
+function gridOf(n, h){ const a = new Float64Array(n), k = H / h; for (let i = 0; i < n; i++) a[i] = (i + 0.5 - n / 2) * k; return a; }
+function makeLineRes(){
+  if (lineRes){ for (const k of ['colTex', 'rowTex', 'ciTex', 'riTex', 'pxTex', 'pyTex', 'sxTex', 'syTex']) gl.deleteTexture(lineRes[k]); gl.deleteFramebuffer(lineRes.colFbo); gl.deleteFramebuffer(lineRes.rowFbo); }
+  lineRes = null; if (!floatData || Math.max(W, H) > maxTex) return;
+  const r32 = n => storageTex(gl.R32F, n, 1, gl.NEAREST);
+  const colTex = storageTex(gl.RGBA32F, H, KMAX, gl.NEAREST), rowTex = storageTex(gl.RGBA32F, W, KMAX, gl.NEAREST), cf = fboFor(colTex), rf = fboFor(rowTex);
+  lineRes = { colTex, rowTex, colFbo: cf.f, rowFbo: rf.f, ok: cf.ok && rf.ok,
+    ciTex: storageTex(gl.RG32F, W, 1, gl.NEAREST), riTex: storageTex(gl.RG32F, H, 1, gl.NEAREST),
+    pxTex: storageTex(gl.RG32F, W, 1, gl.NEAREST), pyTex: storageTex(gl.RG32F, H, 1, gl.NEAREST),
+    sxTex: storageTex(gl.RGBA32F, KMAX, 1, gl.NEAREST), syTex: storageTex(gl.RGBA32F, KMAX, 1, gl.NEAREST),
+    regX: gridOf(W, H), regY: gridOf(H, H) };
 }
 
-/* ---------- view-dependent uniforms ---------- */
+/* ---------- view geometry ---------- */
 function pixelGeom(v, h){ const lp = v.L - Math.log2(h); const e0 = Math.floor(lp); return { lp, e0, step: Math.pow(2, lp - e0) }; }
+const perMode = (v, h) => pixelGeom(v, h).e0 >= -22;   // shallow: cycle detection instead of BLA (must match computeSetup)
 function refOffset(v, e0){ // (centre - reference) / 2^e0, as Numbers
   const R = ref.cur; const Q = Math.max(v.PC, R.P);
   const dx = Fixed.align(v.cx, v.PC, Q) - Fixed.align(R.cx, R.P, Q), dy = Fixed.align(v.cy, v.PC, Q) - Fixed.align(R.cy, R.P, Q);
@@ -598,100 +1269,448 @@ function refOffset(v, e0){ // (centre - reference) / 2^e0, as Numbers
 function refUsable(v){
   const R = ref.cur; if (!R) return false;
   if (R.mode === 'double' ? -v.L > 40 : R.P < -v.L + 24) return false;
-  const g = pixelGeom(v, canvasH); const o = refOffset(v, g.e0); return Math.hypot(o[0], o[1]) < 2097152;
+  const g = pixelGeom(v, H); const o = refOffset(v, g.e0); return Math.hypot(o[0], o[1]) < 2097152;
 }
+// log2 of the largest |dc| (pixel offset from the reference) in the view, for BLA validity
+function lcNeeded(v){ const g = pixelGeom(v, H), o = refOffset(v, g.e0); return g.e0 + Math.log2(Math.hypot(Math.abs(o[0]) + (W / 2 + 2) * g.step, Math.abs(o[1]) + (H / 2 + 2) * g.step)); }
+function blaOk(v){ const R = ref.cur; return !!(R && R.bla && R.bla.levels > 0 && lcNeeded(v) <= R.bla.lc); }
 
-/* ---------- reference orbit management ---------- */
+/* ---------- reference orbit + BLA management ---------- */
 function wantRef(){
   const R = ref.cur, mi = params.maxIter;
   if (!R) return 'none';
   if (R.mode === 'double' ? -view.L > 30 : R.P < -view.L + 48) return 'precision';
-  const g = pixelGeom(view, canvasH); const o = refOffset(view, g.e0);
-  if (Math.hypot(o[0], o[1]) > 4 * Math.max(canvasW, canvasH)) return 'distance';
+  const g = pixelGeom(view, H); const o = refOffset(view, g.e0);
+  if (Math.hypot(o[0], o[1]) > 4 * Math.max(W, H)) return 'distance';
   if (mi > R.maxIter && !R.escaped) return 'length';
   return null;
 }
-let refSeq = 0;
-function requestRef(){
-  const mi = params.maxIter, deep = -view.L > 30;
-  const job = { id: ++refSeq, maxIter: mi };
-  if (!deep){ const cx = Fixed.toNum(view.cx, view.PC), cy = Fixed.toNum(view.cy, view.PC); Object.assign(job, { mode: 'double', cx, cy, P: 1100, bx: Fixed.fromNum(cx, 1100), by: Fixed.fromNum(cy, 1100) }); }
-  else { const P = Math.ceil((Math.ceil(-view.L) + 128) / 32) * 32; const bx = Fixed.align(view.cx, view.PC, P), by = Fixed.align(view.cy, view.PC, P); Object.assign(job, { mode: 'big', P, cx: bx.toString(), cy: by.toString(), bx, by }); }
-  const send = { id: job.id, mode: job.mode, maxIter: job.maxIter, P: job.P, cx: job.cx, cy: job.cy };
-  ref.job = job; ref.progress = 0;
-  RefEngine.start(send, (j, res) => {
-    if (!ref.job || j.id !== ref.job.id) return;
-    uploadRef(res); ref.cur = { mode: job.mode, P: job.P, cx: job.bx, cy: job.by, len: res.len, escaped: res.escaped, maxIter: job.maxIter, ms: res.ms };
+function requestRef(why){
+  const mi = params.maxIter, deep = -view.L > 30, id = ++ref.id, R = ref.cur;
+  const g = pixelGeom(view, H); let lc = g.e0 + Math.log2(Math.hypot(W / 2 + 2, H / 2 + 2) * g.step) + 2;
+  const j = { id, type: 'ref', maxIter: mi, lc, l2eps: L2EPS };
+  let meta;
+  if (why === 'length' && R && R.zx !== null && R.mode === (deep ? 'big' : 'double')){
+    // only the iteration limit grew: extend the current orbit (same reference point) instead of recomputing it
+    j.lc = lc = Math.max(lc, lcNeeded(view) + 2);
+    Object.assign(j, { mode: R.mode, P: R.P, cx: R.mode === 'double' ? Fixed.toNum(R.cx, R.P) : R.cx.toString(), cy: R.mode === 'double' ? Fixed.toNum(R.cy, R.P) : R.cy.toString(),
+      cont: { n: R.len, x: R.zx, y: R.zy, gpu: R.gpu, f64: R.f64 } });
+    meta = { bx: R.cx, by: R.cy };
+  }
+  else if (!deep){ const cx = Fixed.toNum(view.cx, view.PC), cy = Fixed.toNum(view.cy, view.PC); Object.assign(j, { mode: 'double', cx, cy, P: 1100 }); meta = { bx: Fixed.fromNum(cx, 1100), by: Fixed.fromNum(cy, 1100) }; }
+  else { const P = Math.ceil((Math.ceil(-view.L) + 128) / 32) * 32; const bx = Fixed.align(view.cx, view.PC, P), by = Fixed.align(view.cy, view.PC, P); Object.assign(j, { mode: 'big', P, cx: bx.toString(), cy: by.toString() }); meta = { bx, by }; }
+  ref.job = j; ref.progress = 0;
+  RefEngine.start(j, (jj, res) => {
+    if (!ref.job || jj.id !== ref.job.id) return;
+    gl.bindTexture(gl.TEXTURE_2D, refTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 2048, res.rows, 0, gl.RGBA, gl.FLOAT, res.gpu, 0);
+    uploadBla(res.bla);
+    ref.cur = { id: jj.id, mode: jj.mode, P: jj.P, cx: meta.bx, cy: meta.by, len: res.len, escaped: res.escaped, maxIter: res.escaped ? jj.maxIter : res.len - 1, ms: res.ms, f64: res.f64, gpu: res.gpu, zx: res.zx, zy: res.zy, bla: res.bla };
     ref.job = null; compDirty = true; wake();
   }, p => { ref.progress = p; });
 }
-function uploadRef(res){
-  const len = Math.max(1, res.len), rows = Math.ceil(len / 2048), need = rows * 2048 * 2;
-  if (!ref.pad || ref.pad.length < need) ref.pad = new Float32Array(Math.max(need, 4096 * 2));
-  ref.pad.set(res.orbit.subarray(0, len * 2)); ref.pad.fill(0, len * 2, need);
-  gl.bindTexture(gl.TEXTURE_2D, refTex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 2048, rows, 0, gl.RG, gl.FLOAT, ref.pad, 0);
+function uploadBla(b){
+  gl.bindTexture(gl.TEXTURE_2D, bla1Tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 2048, b.rows, 0, gl.RGBA, gl.FLOAT, b.t1, 0);
+  gl.bindTexture(gl.TEXTURE_2D, bla2Tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 2048, b.rows, 0, gl.RGBA, gl.FLOAT, b.t2, 0);
+  b.t1 = b.t2 = null;   // keep only the metadata on the CPU
+}
+function requestBla(lc){
+  const R = ref.cur, id = ++ref.id;
+  const j = { id, type: 'bla', f64: R.f64.slice(0, 2 * R.len), len: R.len, lc, l2eps: L2EPS, rid: R.id };
+  ref.job = j; ref.progress = 0;
+  RefEngine.start(j, (jj, res) => {
+    if (!ref.job || jj.id !== ref.job.id) return;
+    ref.job = null;
+    if (ref.cur && ref.cur.id === jj.rid){ uploadBla(res.bla); ref.cur.bla = res.bla; compDirty = true; }
+    wake();
+  }, p => { ref.progress = p; });
 }
 function manageRef(){
   const why = wantRef();
-  if (ref.job){ // drop a job that will be useless on arrival
-    const j = ref.job; const stale = j.mode === 'double' ? -view.L > 40 : j.P < -view.L + 24;
-    if (stale){ RefEngine.cancel(); ref.job = null; } else return;
+  if (ref.job){
+    const j = ref.job;
+    if (j.type === 'ref'){ const stale = j.mode === 'double' ? -view.L > 40 : j.P < -view.L + 24; if (stale){ RefEngine.cancel(); ref.job = null; } else return; }
+    else if (why){ RefEngine.cancel(); ref.job = null; } else return;
   }
-  if (why) requestRef();
+  if (why){ requestRef(why); return; }
+  const R = ref.cur; if (!R || !R.bla) return;
+  const need = lcNeeded(view);
+  if (need > R.bla.lc || need < R.bla.lc - 10) requestBla(need + 2);
 }
 
 /* ---------- GPU passes ---------- */
-const fences = [];
-function issueFence(kind, extra){ const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); const f = { s, kind, t0: performance.now(), ...extra }; fences.push(f); return f; }
-function computePass(layer, v, x, y, w, h){
-  const p = sh.compute(params.de); gl.useProgram(p.p); gl.bindVertexArray(vao);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo); gl.viewport(0, 0, layer.tw, layer.th);
-  gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, w, h);
-  const g = pixelGeom(v, layer.h); const o = refOffset(v, g.e0);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, refTex); gl.uniform1i(p.u.uRef, 0);
-  gl.uniform1i(p.u.uRefLen, ref.cur.len); gl.uniform1i(p.u.uMaxIter, params.maxIter);
-  gl.uniform2f(p.u.uDcOff, o[0], o[1]); gl.uniform1f(p.u.uStep, g.step); gl.uniform1i(p.u.uE0, g.e0);
-  gl.uniform2f(p.u.uHalf, layer.w / 2, layer.h / 2); gl.uniform1f(p.u.uBail, Math.pow(2, 2 * params.bailExp));
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+function computePass(layer, rects, jit, base){
+  layer.gen = (layer.gen | 0) + 1;
+  const p = sh.compute(params.de, perMode(layer.view, layer.h)); gl.useProgram(p.p); gl.bindVertexArray(vao);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo); gl.viewport(0, 0, layer.tw, layer.th); gl.enable(gl.SCISSOR_TEST);
+  computeSetup(p, layer.view, layer.w, layer.h, jit, base);
+  for (const r of rects){ gl.scissor(r.x, r.y, r.w, r.h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
-const snapView = () => ({ cx: view.cx, cy: view.cy, PC: view.PC, L: view.L });
-function issuePreview(){
-  const b = preview.back; const s = preview.scale;
-  b.w = Math.max(8, Math.min(b.tw, Math.round(canvasW * s))); b.h = Math.max(8, Math.min(b.th, Math.round(canvasH * s)));
-  b.view = snapView(); b.seq = viewSeq; b.pseq = paramSeq; b.done = b.h;
-  computePass(b, b.view, 0, 0, b.w, b.h);
-  preview.inflight = issueFence('preview', { px: b.w * b.h });
+function computeSetup(p, v, lw, lh, jit, base){
+  const R = ref.cur, u = p.u;
+  const g = pixelGeom(v, lh), o = refOffset(v, g.e0), per = g.e0 >= -22, useBla = !per && blaOk(v);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, refTex); gl.uniform1i(u.uRef, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bla1Tex); gl.uniform1i(u.uB1, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, bla2Tex); gl.uniform1i(u.uB2, 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, base ? base.tex : refTex); gl.uniform1i(u.uBase, 3); gl.uniform1i(u.uSkip, base ? 1 : 0);
+  gl.uniform1i(u.uRefLen, R.len); gl.uniform1i(u.uMaxIter, params.maxIter); gl.uniform1i(u.uE0, g.e0);
+  gl.uniform1i(u.uLv, useBla ? R.bla.levels : 0);
+  gl.uniform1iv(u.uLvOff, useBla ? R.bla.off : ZERO24); gl.uniform1iv(u.uLvCnt, useBla ? R.bla.cnt : ZERO24);
+  gl.uniform2f(u.uC, Fixed.toNum(R.cx, R.P), Fixed.toNum(R.cy, R.P));
+  gl.uniform2f(u.uDcOff, o[0], o[1]); gl.uniform2f(u.uHalf, lw / 2, lh / 2); gl.uniform2f(u.uJit, jit[0], jit[1]);
+  gl.uniform1f(u.uStep, g.step); gl.uniform1f(u.uBail, Math.pow(2, 2 * params.bailExp));
 }
-function issueStrip(){
-  const l = full.layer; const rows = Math.max(1, Math.min(l.h - l.done, Math.round(full.rows)));
-  const y0 = l.h - l.done - rows;
-  computePass(l, l.view, 0, y0, l.w, rows);
-  full.inflight = issueFence('strip', { rows });
+function reducePass(l){
+  const p = sh.reduce(); gl.useProgram(p.p); gl.bindVertexArray(vao);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, redFbo); gl.viewport(0, 0, NX, NY);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, l.tex); gl.uniform1i(p.u.uSrc, 0);
+  gl.uniform2f(p.u.uTile, TILE * l.w / W, TILE * l.h / H); gl.uniform2f(p.u.uSize, l.w, l.h); gl.uniform1f(p.u.uTop, params.maxIter * 0.5);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.readPixels(0, 0, NX, NY, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
-let lastGpuMs = 0, frameMs = 16.7;
-function pollFences(now){
-  for (let i = fences.length - 1; i >= 0; i--){
-    const f = fences[i]; const st = gl.clientWaitSync(f.s, 0, 0);
-    if (st === gl.TIMEOUT_EXPIRED) continue;
-    gl.deleteSync(f.s); fences.splice(i, 1);
-    // Fences can only be polled once per frame, so elapsed time is quantised to frames.
-    // Pace by "did the pass finish by the next frame?": grow if yes, shrink in proportion if not.
-    const el = Math.max(1, now - f.t0), frames = el / Math.max(8, frameMs); lastGpuMs = el;
-    if (f.kind === 'preview'){
-      const t = preview.front; preview.front = preview.back; preview.back = t; preview.inflight = null;
-      const k = frames <= 1.35 ? 1.18 : Math.max(0.35, 1.2 / frames);
-      preview.scale = Math.max(1 / 24, Math.min(0.5, preview.scale * Math.sqrt(k)));
-      if (params.autoIter && floatData) autoIterate(preview.front);
-      compDirty = true;
-    } else if (f.kind === 'strip'){
-      full.layer.done += f.rows; full.inflight = null;
-      const k = frames <= 2.3 ? 1.6 : Math.max(0.3, 2 / frames);
-      full.rows = Math.max(1, Math.min(full.layer.h, f.rows * k));
-      compDirty = true;
-    }
+// GPU work is submitted in jobs of about one frame's budget; one job is in flight at a time, two during background
+// refinement (the second is queued behind the first, so the GPU never waits for the CPU to notice a finished job).
+// Completion is detected with a fence (polled every ~2 ms) and timed with a GPU timer query when available.
+function beginJob(){ if (!timerExt) return null; const q = gl.createQuery(); gl.beginQuery(timerExt.TIME_ELAPSED_EXT, q); return q; }
+function endJob(q, kind, extra){
+  if (q) gl.endQuery(timerExt.TIME_ELAPSED_EXT);
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+  const j = Object.assign({ kind, q, fence, t0: performance.now(), doneAt: 0 }, extra);
+  if (job) jobQ.push(j); else job = j;
+  schedulePoll();
+}
+let pollT = 0, pollAt = 0, pollRes = 4;   // pollRes: measured timer resolution (ms); throttled timers make timing coarse
+function schedulePoll(){ if (!pollT){ pollAt = performance.now(); pollT = setTimeout(pollTick, 2); } }
+function pollTick(){ pollT = 0; const now = performance.now(); pollRes = pollRes * 0.8 + Math.min(100, now - pollAt) * 0.2;
+  if (!job || job.doneAt) return; checkJob(now);
+  if (!job.doneAt){ schedulePoll(); return; }
+  // background refinement (full-resolution tiles, anti-aliasing): issue the next job at once instead of at the
+  // next animation frame, so the GPU does not sit idle for the rest of the frame
+  if (!gl.isContextLost() && (job.kind === 'base' || job.kind === 'aa') && !zoomAnim.pending && !dragging && now - lastChange > 60){
+    pollGPU(now); maybeSwap(now); for (let k = 0; k < PIPE; k++) schedule(now, false);
+    if (job && !job.doneAt) schedulePoll();
   }
+  wake(); }
+function checkJob(now){ if (!job || job.doneAt || gl.isContextLost()) return; const st = gl.clientWaitSync(job.fence, 0, 0); if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED) job.doneAt = now; }
+// GPU time per frame: ~60% of a frame while you interact; more when idle, where only background refinement runs
+const budgetMs = idle => idle ? Math.min(30, Math.max(8, frameMs * 1.5)) : Math.min(12, Math.max(4, frameMs * 0.6));
+// Job sizes are controlled by feedback, per kind of job: 'units' of work (pixels x expected loop steps)
+// granted per millisecond of budget. A pass takes at least as long as its slowest pixel, so cost is not
+// proportional to size; scaling the grant by (budget / measured time) converges on jobs that fill the
+// budget whatever the cost curve looks like.
+const grant = { preview: 2e6, xaos: 2e6, base: 2e6, aa: 2e6 };
+// worst case per job (every pixel running to the iteration limit) at the measured throughput: ~0.4 s,
+// several times below the GPU watchdogs (about 2 s) that reset the context when one job runs too long
+// (thrMax: the best throughput seen in large jobs; small jobs are dominated by their slowest pixel, so
+// their throughput would understate the GPU and shrink jobs further)
+let thrMax = 0;
+// jobShrink: a job that ran long makes later jobs smaller (never the iteration limit, which only a real GPU reset
+// lowers); it recovers as jobs come in fast again
+let jobShrink = 1;
+const maxDrawPx = () => Math.max(64, Math.min(thrMax || 1.5e6, 2e7) * 800 / params.maxIter * jobShrink);
+// thr: measured GPU throughput (units per ms, slowly decaying maximum). Small jobs are dominated by their
+// slowest pixel, so shrinking them below ~40% of what the throughput allows only costs sharpness.
+let thr = 0;
+const jobLog = [];
+function noteTiming(kind, ms, exact, B, units, chained){
+  jobLog.push([kind, +ms.toFixed(1), Math.round(units || 0), params.maxIter]); if (jobLog.length > 400) jobLog.shift();
+  const res = exact ? 0.05 : Math.max(2, Math.min(pollRes, frameMs));   // timing resolution of this measurement
+  // a queued job may have started before the previous one was seen to finish: its time is a lower bound, so it
+  // steers its own size but does not raise the throughput estimates that bound job sizes
+  if (units > 2e6 && ms > 3 * res && !chained) thrMax = Math.max(thrMax, units / ms);
+  if (kind !== 'preview' && units > 0 && ms > 3 * res && !chained) thr = thr ? Math.sqrt(thr * units / ms) : units / ms;   // from the large background jobs
+  let k;
+  if (ms > 3 * res) k = Math.min(1.6, ms > 4 * B ? B / ms : Math.max(0.5, Math.pow(B / ms, 0.8)));   // resolved: steer toward the budget
+  else if (ms <= 1.3 * res) k = B > 1.5 * ms ? 1.25 : 1;                        // finished within one tick
+  else k = 1;                                                                    // unresolved: keep
+  grant[kind] = Math.min(1e13, Math.max(2e3, grant[kind] * k));
+}
+// expected loop steps per pixel: the latest measurement (the view rarely changes much between frames);
+// after a jump to an unrelated location, a cautious guess until the first preview is measured
+// Pixels that did not escape cost (up to) the iteration limit, so a higher limit scales their share.
+const iterScale = (w, esc) => { const k = params.maxIter / stats.N; return k > 1 ? w * (1 + (1 - esc) * (k - 1)) : w; };
+function workGuess(){
+  if (!stats.valid) return Math.min(params.maxIter * 0.25, 4000);
+  const w = iterScale(stats.mean, stats.escMean); return stats.seq === viewSeq ? w : w * 1.25;
+}
+const tileWork = i => iterScale(stats.work[i], stats.esc[i]);
+
+function issuePreview(){
+  const B = layers[1 - front], upx = workGuess() + 16;
+  const Bm = budgetMs(false); let s = Math.sqrt(Math.min(Math.max(grant.preview, 0.4 * thr) * Bm / upx, maxDrawPx()) / (W * H));
+  s = Math.min(1, Math.max(1 / 24, s));
+  s = Math.min(1, 2 ** (Math.round(Math.log2(s) * 4) / 4));      // quarter-octave steps: no resolution flicker
+  const w = s >= 1 ? W : Math.max(8, Math.round(W * s)), h = s >= 1 ? H : Math.max(8, Math.round(H * s));
+  B.view = snapView(); B.seq = viewSeq; B.pseq = paramSeq; B.dseq = dataSeq; B.jump = jumpSeq; B.w = w; B.h = h; B.full = w === W && h === H;
+  B.X = w === W && lineRes ? lineRes.regX : gridOf(w, h); B.Y = h === H && lineRes ? lineRes.regY : gridOf(h, h); B.xt = false;
+  const q = beginJob();
+  computePass(B, [{ x: 0, y: 0, w, h }], NOJIT);
+  if (floatData) reducePass(B);
+  endJob(q, 'preview', { B: Bm, jump: jumpSeq, layer: B, px: w * h, upx, N: params.maxIter, pseq: paramSeq, vseq: viewSeq, red: floatData, pbo });
+  lastScale = w / W;
+}
+/* ---------- motion: XaoS-style reuse of the previous frame ----------
+   Every screen column and row of a layer keeps the exact coordinate its data was computed at (layer.X, layer.Y,
+   in full-resolution pixels from the layer's centre), so each pixel is an exact sample at (X[i], Y[j]). For the
+   next view, every column and row takes the nearest existing one; the lines that land farthest from where they
+   belong are recomputed whole, as many as the frame budget allows, worst first. Zooming and panning therefore
+   keep the full-resolution image (exact samples, at most a fraction of a pixel off position) instead of
+   dropping to a low-resolution preview, and lines left over are fixed in the following frames. */
+// view `vo`'s pixel coordinates -> the current view's: x' = a x + b
+function relXform(vo, vn){
+  const lpl = vo.L - Math.log2(H), lpc = vn.L - Math.log2(H), fl = Math.floor(lpc), k = Math.pow(2, fl - lpc);
+  const Q = Math.max(vo.PC, vn.PC);
+  const dx = Fixed.align(vo.cx, vo.PC, Q) - Fixed.align(vn.cx, vn.PC, Q), dy = Fixed.align(vo.cy, vo.PC, Q) - Fixed.align(vn.cy, vn.PC, Q);
+  return [Math.pow(2, lpl - lpc), Fixed.toNum(dx, Q + fl) * k, Fixed.toNum(dy, Q + fl) * k];
+}
+// for each of the n new lines, the nearest existing line (positions P, transformed by a, b)
+function matchAxis(P, a, b, n){
+  const m = P.length, T = new Float64Array(m); let sorted = true;
+  for (let k = 0; k < m; k++){ T[k] = a * P[k] + b; if (k && T[k] < T[k - 1]) sorted = false; }
+  const ord = sorted ? null : Array.from({ length: m }, (_, k) => k).sort((p, q) => T[p] - T[q]);
+  const src = new Int32Array(n), err = new Float32Array(n), pos = new Float64Array(n);
+  for (let i = 0, j = 0; i < n; i++){
+    const x = i + 0.5 - n / 2;
+    while (j + 1 < m && Math.abs(T[ord ? ord[j + 1] : j + 1] - x) <= Math.abs(T[ord ? ord[j] : j] - x)) j++;
+    const k = ord ? ord[j] : j; src[i] = k; pos[i] = T[k]; err[i] = Math.abs(T[k] - x);
+  }
+  return { src, err, pos, T, ord, lo: T[ord ? ord[0] : 0], hi: T[ord ? ord[m - 1] : m - 1] };
+}
+// previous-frame lines on either side of position x (indices into the previous layer) and the weight between
+// them; -1 when x is outside them or they are too far apart to guess between
+function bracket(M, x, out, o){
+  const T = M.T, ord = M.ord, m = T.length, at = k => ord ? ord[k] : k;
+  let lo = 0, hi = m - 1;
+  if (!(T[at(0)] <= x && x <= T[at(m - 1)])){ out[o + 1] = out[o + 2] = -1; out[o + 3] = 0; return; }
+  while (hi - lo > 1){ const mid = (lo + hi) >> 1; if (T[at(mid)] <= x) lo = mid; else hi = mid; }
+  const l = at(lo), r = at(hi), sp = T[r] - T[l];
+  if (!(sp <= 4)){ out[o + 1] = out[o + 2] = -1; out[o + 3] = 0; return; }
+  out[o + 1] = l; out[o + 2] = r; out[o + 3] = sp > 0 ? (x - T[l]) / sp : 0;
+}
+// final table for one axis: recomputed lines (sorted indices `sel`) or the nearest existing line
+function finalAxis(M, sel, n, info, pos){
+  for (let i = 0, s = 0; i < n; i++){
+    const x = i + 0.5 - n / 2;
+    while (s + 1 < sel.length && Math.abs(sel[s + 1] - i) <= Math.abs(sel[s] - i)) s++;
+    if (sel.length && Math.abs(sel[s] - i) < M.err[i]){ info[i] = -1 - s; pos[i] = sel[s] + 0.5 - n / 2; }
+    else { info[i] = M.src[i]; pos[i] = M.pos[i]; }
+  }
+}
+let lastLines = [0, 0], nXaos = 0;
+function canXaos(F){
+  if (!lineRes || !lineRes.ok || !F || !F.X || !F.view || F.dseq !== dataSeq || F.jump !== jumpSeq) return false;
+  if (Math.abs(F.view.L - view.L) > 1 || maxDrawPx() < Math.max(W, H)) return false;
+  return true;
+}
+// Motion prediction: a frame computed now is shown about one frame later, when the view has moved on; computing
+// it for the extrapolated view keeps the leading edge covered (the display reprojects it to the actual view).
+let lastIss = null;
+function predictView(now){
+  const v = snapView(), p = lastIss; lastIss = { v, t: now };
+  if (!p || now - p.t > 80 || now - p.t < 2) return v;
+  const r = Math.min(1.5, frameMs / (now - p.t)), dL = (v.L - p.v.L) * r;
+  if (Math.abs(dL) > 0.25) return v;
+  const Q = Math.max(v.PC, p.v.PC), R = BigInt(Math.round(r * 1024));
+  const ax = Fixed.align(v.cx, v.PC, Q), ay = Fixed.align(v.cy, v.PC, Q);
+  const dx = (ax - Fixed.align(p.v.cx, p.v.PC, Q)) * R / 1024n, dy = (ay - Fixed.align(p.v.cy, p.v.PC, Q)) * R / 1024n;
+  const n = { cx: ax + dx, cy: ay + dy, PC: Q, L: v.L + dL };
+  const [, bx, by] = relXform(n, v);   // keep the prediction within a quarter screen of the actual view
+  return Math.abs(bx) < W / 4 && Math.abs(by) < H / 4 ? n : v;
+}
+function issueXaos(F){
+  const v = predictView(performance.now());
+  const [a, bx, by] = relXform(F.view, v);
+  const MX = matchAxis(F.X, a, bx, W), MY = matchAxis(F.Y, a, by, H);
+  // too little overlap with the previous frame: a fresh preview is better
+  const ov = (M, n) => Math.max(0, Math.min(M.hi, n / 2) - Math.max(M.lo, -n / 2)) / n;
+  if (ov(MX, W) < 0.3 || ov(MY, H) < 0.3) return issuePreview();
+  // budget: the feedback grant, but never below a third of the best throughput measured on this GPU (with coarse
+  // timers the feedback can only shrink, and a starved budget leaves stretched edges while panning)
+  const upx = workGuess() + 16, Bm = budgetMs(false), budget = Math.max(grant.xaos, 0.4 * thr, 0.33 * thrMax) * Bm, cap = maxDrawPx();
+  // candidates: lines more than 0.3 px from where they belong, worst first
+  const cand = [];
+  for (let i = 0; i < W; i++) if (MX.err[i] > 0.3) cand.push(i);
+  for (let j = 0; j < H; j++) if (MY.err[j] > 0.3) cand.push(-1 - j);
+  const e = c => c >= 0 ? MX.err[c] : MY.err[-1 - c];
+  cand.sort((p, q) => e(q) - e(p));
+  // a recomputed line costs one sample per distinct coordinate on the other axis
+  const distinct = a => { const z = new Set(); for (const v of a) z.add(v); return z.size; };
+  let nUc = distinct(MX.src), nUr = distinct(MY.src);
+  const mc = new Uint8Array(W), mr = new Uint8Array(H), selC = [], selR = []; let used = 0, px = 0;
+  for (const c of cand){
+    const col = c >= 0, i = col ? c : -1 - c, n = col ? W : H, mk = col ? mc : mr, len = col ? nUr : nUc;
+    if ((col ? selC : selR).length >= KMAX) continue;
+    if (used && (used + len * upx > budget || px + len > cap)) break;
+    // spread the work: where lines are far apart (after a low-resolution frame), recompute every other gap first
+    const r = Math.min(6, Math.floor(e(c) * 0.5)); let near = false;
+    for (let d = -r; d <= r && !near; d++){ const k = i + d; if (k >= 0 && k < n && mk[k]) near = true; }
+    if (near) continue;
+    mk[i] = 1; (col ? selC : selR).push(i); used += len * upx; px += len; if (col) nUc++; else nUr++;
+  }
+  // nothing worth recomputing (slow or sub-pixel motion): the display already places every sample exactly
+  if (!selC.length && !selR.length && F.w === W && F.h === H && F.xt) return;
+  selC.sort((p, q) => p - q); selR.sort((p, q) => p - q);
+  const L = lineRes, X = new Float64Array(W), Y = new Float64Array(H), cinf = new Float32Array(W), rinf = new Float32Array(H);
+  finalAxis(MX, selC, W, cinf, X); finalAxis(MY, selR, H, rinf, Y);
+  // distinct sample positions per axis (same source <=> same coordinate)
+  const uniq = (inf, pos, n) => {
+    const map = new Map(), upos = [], urep = [], tab = new Float32Array(2 * n);
+    for (let i = 0; i < n; i++){ const k = inf[i]; let id = map.get(k); if (id === undefined){ id = upos.length; map.set(k, id); upos.push(pos[i]); urep.push(i); } tab[2 * i] = k; tab[2 * i + 1] = id; }
+    return { upos, urep, tab };
+  };
+  const UC = uniq(cinf, X, W), UR = uniq(rinf, Y, H);
+  // display tables: for each column/row of the new layer's own grid, the two nearest distinct samples
+  const interp = (U, n) => {
+    const ord = U.upos.map((_, k) => k).sort((p, q) => U.upos[p] - U.upos[q]), t = new Float32Array(4 * n);
+    for (let i = 0, k = 0; i < n; i++){
+      const x = i + 0.5 - n / 2;
+      while (k + 1 < ord.length && U.upos[ord[k + 1]] <= x) k++;
+      let l = ord[k], r = l;
+      if (U.upos[l] <= x && k + 1 < ord.length) r = ord[k + 1];
+      t[4 * i] = U.urep[l]; t[4 * i + 1] = U.urep[r]; t[4 * i + 2] = U.upos[l]; t[4 * i + 3] = U.upos[r];
+    }
+    return t;
+  };
+  const f32 = (src, n) => { const o = new Float32Array(Math.max(1, n)); for (let k = 0; k < n; k++) o[k] = src[k]; return o; };
+  const up = (t, n, fmt, data) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, Math.max(1, n), 1, fmt, gl.FLOAT, data); };
+  up(L.ciTex, W, gl.RG, UC.tab); up(L.riTex, H, gl.RG, UR.tab);
+  // distinct positions on the cross axis, with their line in the previous frame (-1: recomputed this frame)
+  const cross = (U, inf) => { const t = new Float32Array(2 * Math.max(1, U.upos.length)); for (let k = 0; k < U.upos.length; k++){ t[2 * k] = U.upos[k]; const key = inf[U.urep[k]]; t[2 * k + 1] = key >= 0 ? key : -1; } return t; };
+  const lineInfo = (sel, n, M) => { const t = new Float32Array(4 * Math.max(1, sel.length)); for (let k = 0; k < sel.length; k++){ const x = sel[k] + 0.5 - n / 2; t[4 * k] = x; bracket(M, x, t, 4 * k); } return t; };
+  up(L.pxTex, UC.upos.length, gl.RG, cross(UC, cinf)); up(L.pyTex, UR.upos.length, gl.RG, cross(UR, rinf));
+  up(L.sxTex, selC.length, gl.RGBA, lineInfo(selC, W, MX)); up(L.syTex, selR.length, gl.RGBA, lineInfo(selR, H, MY));
+  const dl = params.de ? (F.view.L - Math.log2(F.h)) - (v.L - Math.log2(H)) : 0, guessing = params.guess !== false && F.w === W && F.h === H;
+  const B = layers[1 - front];
+  B.view = v; B.seq = viewSeq; B.pseq = paramSeq; B.dseq = dataSeq; B.jump = jumpSeq; B.w = W; B.h = H; B.full = false; B.X = X; B.Y = Y;
+  B.xt = !!B.tX; if (B.xt){ B.tabX = interp(UC, W); B.tabY = interp(UR, H); up(B.tX, W, gl.RGBA, B.tabX); up(B.tY, H, gl.RGBA, B.tabY); }
+  const q = beginJob();
+  if (selC.length || selR.length){
+    const p = sh.lines(params.de, perMode(v, H)); gl.useProgram(p.p); gl.bindVertexArray(vao); computeSetup(p, v, W, H, NOJIT, null);
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, F.tex); gl.uniform1i(p.u.uOld, 6);
+    gl.uniform1i(p.u.uGuess, guessing ? 1 : 0); gl.uniform1f(p.u.uDL, dl); gl.uniform1f(p.u.uGLde, params.de ? 3 : 1e9);
+    const lines = (fbo, w, h, tl, tc, swap) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tl); gl.uniform1i(p.u.uLine, 4);
+      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, tc); gl.uniform1i(p.u.uCross, 5);
+      gl.uniform1i(p.u.uSwap, swap); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    if (selC.length) lines(L.colFbo, UR.upos.length, selC.length, L.sxTex, L.pyTex, 1);
+    if (selR.length) lines(L.rowFbo, UC.upos.length, selR.length, L.syTex, L.pxTex, 0);
+  }
+  const g = sh.gather(); gl.useProgram(g.p); gl.bindVertexArray(vao);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, B.fbo); gl.viewport(0, 0, W, H); B.gen = (B.gen | 0) + 1;
+  [[F.tex, 'uF'], [L.colTex, 'uCB'], [L.rowTex, 'uRB'], [L.ciTex, 'uCI'], [L.riTex, 'uRI']].forEach(([t, n], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(g.u[n], k); });
+  gl.uniform1f(g.u.uDL, dl);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  reducePass(B);
+  endJob(q, 'xaos', { B: Bm, jump: jumpSeq, layer: B, px, upx, units: used, N: params.maxIter, pseq: paramSeq, vseq: viewSeq, red: true, pbo });
+  lastLines = [selC.length, selR.length, UC.upos.length, UR.upos.length]; nXaos++; lastScale = Math.sqrt(UC.upos.length * UR.upos.length / (W * H));
+}
+// Halton (2,3) jitter with a tent filter of radius 0.85 px; sample 0 is the pixel centre
+function halton(i, b){ let f = 1, r = 0; while (i > 0){ f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }
+const tent = u => 0.85 * (u < 0.5 ? Math.sqrt(2 * u) - 1 : 1 - Math.sqrt(2 - 2 * u));
+const jitter = k => !k ? NOJIT : aaSplat ? splatJit(k) : [tent(halton(k, 2)), tent(halton(k, 3))];
+// splatted samples: the half-pixel lattice first (with the centre: quincunx, then a regular 2x2 supersampling),
+// then uniform Halton positions; each sample is shared by the pixels whose tent filter it falls in
+const SPLAT_J = [[0, 0], [0.5, 0.5], [0.5, 0], [0, 0.5]];
+const splatJit = k => k < SPLAT_J.length ? SPLAT_J[k] : [(halton(k - 3, 2) + 0.25) % 1 - 0.5, (halton(k - 3, 3) + 0.4) % 1 - 0.5];
+function startPass(kind){
+  const B = layers[1 - front];
+  B.view = snapView(); B.seq = viewSeq; B.pseq = paramSeq; B.dseq = dataSeq; B.jump = jumpSeq; B.w = W; B.h = H; B.full = false;
+  B.X = lineRes ? lineRes.regX : null; B.Y = lineRes ? lineRes.regY : null; B.xt = false;
+  const fresh = stats.valid && stats.seq === viewSeq, gw = workGuess();
+  const fx = focus && kind === 'base' ? focus[0] : W / 2, fy = focus && kind === 'base' ? focus[1] : H / 2;
+  const queue = [];
+  for (let ty = 0; ty < NY; ty++) for (let tx = 0; tx < NX; tx++){
+    const x = tx * TILE, y = ty * TILE, w = Math.min(TILE, W - x), h = Math.min(TILE, H - y), i = ty * NX + tx;
+    queue.push({ x, y, w, h, i, upx: (fresh ? tileWork(i) : gw) + 16, d: Math.hypot(x + w / 2 - fx, y + h / 2 - fy) });
+  }
+  queue.sort((a, b) => a.d - b.d);   // centre (or the point you were zooming at) first
+  pass = { kind, layer: B, queue, left: tileArea.slice(), doneT: new Float64Array(NX * NY), total: W * H, donePx: 0, lastDone: 0, anyDone: false, jit: kind === 'aa' ? jitter(acc.n) : NOJIT, sample: acc.n, t0: performance.now(), nJobs: 0, splat: kind === 'aa' && aaSplat };
+  if (kind === 'base'){ fadeBuf.fill(0); gl.bindTexture(gl.TEXTURE_2D, fadeTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NY, gl.RED, gl.UNSIGNED_BYTE, fadeBuf); }
+}
+function issueTiles(){
+  const aa = pass.kind === 'aa', Bm = budgetMs(true), budget = grant[pass.kind] * Bm, cap = maxDrawPx(), rects = []; let used = 0, usedPx = 0;
+  while (pass.queue.length && rects.length < 96){
+    const t = pass.queue[0], tu = t.upx * t.w * t.h;
+    if (used + tu <= budget && usedPx + t.w * t.h <= cap){ rects.push(t); used += tu; usedPx += t.w * t.h; pass.queue.shift(); continue; }
+    // the next tile does not fit: take as many rows of it as the budget allows (at least one when nothing else is queued)
+    let rows = Math.min(t.h - 1, Math.floor((cap - usedPx) / t.w), Math.floor((budget - used) / (t.upx * t.w)));
+    if (!rects.length) rows = Math.max(1, rows);
+    if (rows >= 1){ rects.push({ x: t.x, y: t.y, w: t.w, h: rows, i: t.i }); used += rows * t.w * t.upx; usedPx += rows * t.w; t.y += rows; t.h -= rows; }
+    break;
+  }
+  if (!rects.length) return;
+  // the first job of the base pass and of the first anti-aliasing pass is sized from an older view's timing: nothing
+  // is queued behind it until it has been measured
+  const calib = !pass.nJobs++ && (!aa || acc.n === 1);
+  const q = beginJob(); computePass(pass.layer, rects, pass.jit, aa ? layers[front] : null); endJob(q, pass.kind, { B: Bm, pass, rects, units: used, calib });
+  // last tiles of an anti-aliasing pass: accumulate the sample now; GPU commands run in order, so this reads the
+  // finished layer, and the next pass can be queued straight behind it
+  if (aa && !pass.queue.length){
+    const B = pass.layer;
+    if (acc.n === pass.sample && acc.seq === B.seq && acc.pseq === B.pseq && acc.cseq === colorSeq && 1){ accumulate(B, false, pass.jit, pass.splat); acc.n++; compDirty = true; if (pass.sample === 1) keep = { L: B, gen: B.gen, jit: pass.jit, splat: pass.splat }; }
+    pass = null;
+  }
+}
+function readStats(j){
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, redBuf); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  let area = 0, wsum = 0, esc = 0, top = 0, hi = 0, lo = Infinity;
+  for (let i = 0; i < NX * NY; i++){
+    const a = tileArea[i], w = redBuf[4 * i], m = redBuf[4 * i + 3];
+    if (m < 0){ stats.work[i] = 0; stats.esc[i] = 1; continue; }
+    const z = redBuf[4 * i + 2], zi = Math.floor(z); if (redBuf[4 * i + 1] > 0 && zi < lo) lo = zi;
+    stats.work[i] = w; stats.esc[i] = redBuf[4 * i + 1]; area += a; wsum += w * a; esc += redBuf[4 * i + 1] * a; top += Math.min(1, (z - zi) / 0.99) * a; if (m > hi) hi = m;
+  }
+  if (!area) return;
+  stats.seq = j.vseq; stats.pseq = j.pseq; stats.mean = wsum / area; stats.escMean = esc / area; stats.N = j.N; stats.valid = j.jump === jumpSeq;
+  if (lo < Infinity){ tone.target = Math.max(0, lo - 1); if (tone.jump !== j.jump){ tone.jump = j.jump; tone.base = tone.target; colorSeq++; compDirty = true; } }
+  if (params.autoIter && j.pseq === paramSeq) autoIterate(esc / area, top / area, hi, j.N, j.layer.view.L);
+}
+function pollGPU(now){
+  while (job){
+    checkJob(now); if (!job.doneAt) return;
+    const j = job; job = jobQ.shift() || null;
+    if (job){ job.t0 = Math.max(job.t0, j.doneAt); job.chained = true; schedulePoll(); }   // the queued job started (at the latest) when this one finished
+    finishJob(j, now);
+  }
+}
+function finishJob(j, now){
+  gl.deleteSync(j.fence);
+  let ms = j.doneAt - j.t0, exact = false;
+  if (j.q){
+    if (gl.getQueryParameter(j.q, gl.QUERY_RESULT_AVAILABLE) && !gl.getParameter(timerExt.GPU_DISJOINT_EXT)){ ms = gl.getQueryParameter(j.q, gl.QUERY_RESULT) / 1e6; exact = true; }
+    gl.deleteQuery(j.q);
+  }
+  lastGpuMs = ms; lastGpuExact = exact;
+  // a job that long is a warning sign: back off before a GPU watchdog fires (not when the tab was hidden,
+  // where timers are throttled and the measurement means nothing)
+  if (j.t0 > visT && !document.hidden){ if (ms > 450) jobShrink = Math.max(1 / 512, jobShrink * Math.min(0.5, 250 / ms)); else if (ms < 120 && jobShrink < 1) jobShrink = Math.min(1, jobShrink * 1.12); }
+  if (j.kind === 'preview' || j.kind === 'xaos'){
+    if (j.red && j.pbo === pbo) readStats(j);
+    noteTiming(j.kind, ms, exact, j.B, j.kind === 'xaos' ? j.units : stats.seq === j.vseq ? j.px * (stats.mean + 16) : j.px * j.upx);
+    const k = layers.indexOf(j.layer); if (k >= 0) front = k;
+    compDirty = true; return;
+  }
+  noteTiming(j.kind, ms, exact, j.B, j.units, j.chained && !exact);
+  const p = j.pass; if (p !== pass) return;     // pass was abandoned
+  for (const r of j.rects){ const a = r.w * r.h; p.donePx += a; p.left[r.i] -= a; if (p.left[r.i] <= 0 && !p.doneT[r.i]){ p.doneT[r.i] = now; p.anyDone = true; } }
+  p.lastDone = now;
+  if (p.kind === 'base') compDirty = true;   // anti-aliasing tiles show only once their sample is accumulated
+  // when every tile is done, the fades still running finish within a quarter of the pass time (30-70 ms), so the
+  // finished layer is swapped in and anti-aliasing starts soon after
+  if (p.kind === 'base' && p.donePx >= p.total && !p.fullT){ p.fullT = now; p.tail = Math.min(70, Math.max(30, (now - p.t0) / 4)); }
+}
+// fade finished tiles in over the preview
+function updateFades(now){
+  if (!pass || pass.kind !== 'base' || !pass.anyDone) return false;
+  let changed = false;
+  const ft = pass.fullT ? (now - pass.fullT) / pass.tail : 0;
+  for (let i = 0; i < NX * NY; i++){ const t = pass.doneT[i]; if (!t) continue; const a = Math.min(255, Math.round(Math.max((now - t) / FADE, ft) * 255)); if (a !== fadeBuf[i]){ fadeBuf[i] = a; changed = true; } }
+  if (changed){ gl.bindTexture(gl.TEXTURE_2D, fadeTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NY, gl.RED, gl.UNSIGNED_BYTE, fadeBuf); }
+  return changed;
 }
 
 /* ---------- automatic iteration scaling ----------
@@ -700,17 +1719,12 @@ function pollFences(now){
    (0.4%) escape in the top half of the budget, and lowered whenever no pixel needs it. */
 function depthIter(L){ const d = Math.max(0, L0 - L); return Math.round(400 * Math.pow(1 + d / 12, 1.45)); }
 let lastAuto = 0;
-function autoIterate(layer){
-  const now = performance.now(); if (now - lastAuto < 180) return;
-  if (layer.pseq !== paramSeq) return;
-  const n = layer.w * layer.h; if (!readBuf || readBuf.length < n * 4) readBuf = new Float32Array(layer.tw * layer.th * 4);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.fbo); gl.readPixels(0, 0, layer.w, layer.h, gl.RGBA, gl.FLOAT, readBuf); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  const N = params.maxIter; let top = 0, hi = 0, esc = 0;
-  for (let i = 0; i < n; i++){ if (readBuf[i * 4] > 0){ esc++; const it = readBuf[i * 4 + 3]; if (it > hi) hi = it; if (it > N * 0.5) top++; } }
-  const ceil = Math.min(1e6, depthIter(layer.view.L) * 8);
+function autoIterate(escF, topF, hi, N, L){
+  const now = performance.now(); if (now - lastAuto < 180 || N !== params.maxIter) return;
+  const ceil = Math.min(iterCap, depthIter(L) * 8);
   let next = N;
-  if (esc && top / n > 0.004 && N < ceil) next = Math.min(ceil, Math.ceil(N * 1.6));
-  else if (esc && hi < N * 0.22) next = Math.max(256, Math.ceil(hi * 2.6));
+  if (escF && topF > 0.004 && N < ceil) next = Math.min(ceil, Math.ceil(N * 1.6));
+  else if (escF && hi < N * 0.22) next = Math.max(256, Math.ceil(hi * 2.6));
   else if (N > ceil) next = ceil;
   if (next !== N && Math.abs(next - N) / N > 0.08){ lastAuto = now; setIter(next, false); }
 }
@@ -718,54 +1732,157 @@ function autoIterate(layer){
 /* ---------- compositing ---------- */
 function layerXform(l, out){
   if (!l || !l.view || !l.seq){ out[3] = 0; return; }
-  const v = l.view; const lpl = v.L - Math.log2(l.h), lpc = view.L - Math.log2(canvasH);
+  const v = l.view; const lpl = v.L - Math.log2(l.h), lpc = view.L - Math.log2(H);
   const s = Math.pow(2, lpc - lpl);
   if (!(s > 1e-6 && s < 1e6)){ out[3] = 0; return; }
   const Q = Math.max(v.PC, view.PC); const fl = Math.floor(lpl);
   const dx = Fixed.align(view.cx, view.PC, Q) - Fixed.align(v.cx, v.PC, Q), dy = Fixed.align(view.cy, view.PC, Q) - Fixed.align(v.cy, v.PC, Q);
   const k = Math.pow(2, -(lpl - fl)); const ox = Fixed.toNum(dx, Q + fl) * k, oy = Fixed.toNum(dy, Q + fl) * k;
   if (!(Math.abs(ox) < 1e7 && Math.abs(oy) < 1e7)){ out[3] = 0; return; }
-  out[0] = s; out[1] = -canvasW / 2 * s + ox + l.w / 2; out[2] = -canvasH / 2 * s + oy + l.h / 2; out[3] = 1;
+  out[0] = s; out[1] = -W / 2 * s + ox + l.w / 2; out[2] = -H / 2 * s + oy + l.h / 2; out[3] = 1;
 }
-const X0 = new Float32Array(4), X1 = new Float32Array(4);
+const XF = new Float32Array(4), XA = new Float32Array(4);
 let lutStops = null;
 function bakeLut(){
   const pal = PALETTES.find(p => p.id === params.palette) || PALETTES[0];
   lutStops = pal.stops || [...params.custom, params.custom[0]];
   gl.bindTexture(gl.TEXTURE_2D, lutTex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, ColorEngine.W, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, ColorEngine.bake(lutStops));
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, ColorEngine.W, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, ColorEngine.bake(lutStops));
   $('swatch').style.background = ColorEngine.css(lutStops);
+  const a = ColorEngine.accent(lutStops), rs = document.documentElement.style;
+  rs.setProperty('--acc', 'rgb(' + a.join(',') + ')'); rs.setProperty('--glow', '0 0 14px rgba(' + a.join(',') + ',.38)');
+  if (params.inkAuto) $('inC').value = '#' + ColorEngine.ink(lutStops).map(v => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('');
 }
-function composite(){
+function colorUniforms(p){
   if (colorDirty){ bakeLut(); colorDirty = false; }
-  // primary layer = most recent view; at equal recency prefer the full-resolution one
-  const F = full.layer, Pv = preview.front;
-  const fValid = F && F.seq && F.pseq === paramSeq, pValid = Pv && Pv.seq && Pv.pseq === paramSeq;
-  let A = null, B = null;
-  if (fValid && pValid){ if (F.seq >= Pv.seq){ A = F; B = Pv; } else { A = Pv; B = F; } }
-  else if (fValid) A = F; else if (pValid) A = Pv;
-  else { A = Pv && Pv.seq ? Pv : null; B = F && F.seq ? F : null; }
-  layerXform(A, X0); layerXform(B, X1);
-  const p = sh.composite(); gl.useProgram(p.p); gl.bindVertexArray(vao);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvasW, canvasH);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A ? A.tex : lutTex); gl.uniform1i(p.u.uL0, 0);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B ? B.tex : lutTex); gl.uniform1i(p.u.uL1, 1);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, lutTex); gl.uniform1i(p.u.uLut, 2);
-  gl.uniform4fv(p.u.uX0, X0); gl.uniform4fv(p.u.uX1, X1);
-  gl.uniform3f(p.u.uS0, A ? A.w : 1, A ? A.h : 1, A ? A.h - A.done : 0); gl.uniform3f(p.u.uS1, B ? B.w : 1, B ? B.h : 1, B ? B.h - B.done : 0);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, lutTex); gl.uniform1i(p.u.uLut, 3);
   gl.uniform1i(p.u.uMap, params.map | 0); gl.uniform1f(p.u.uDensity, Math.pow(2, params.density)); gl.uniform1f(p.u.uOffset, params.offset + cyclePhase);
-  gl.uniform1f(p.u.uDE, params.de ? params.deStr : 0); if (p.u.uLight) gl.uniform1f(p.u.uLight, params.de ? params.light : 0); if (p.u.uLightAng) gl.uniform1f(p.u.uLightAng, params.lightAng * Math.PI / 180);
-  const ic = ColorEngine.hex(params.interior); gl.uniform3f(p.u.uInterior, ic[0] / 255, ic[1] / 255, ic[2] / 255); gl.uniform3f(p.u.uBg, 0.012, 0.016, 0.027);
+  gl.uniform1f(p.u.uDE, params.de ? params.deStr : 0); gl.uniform1f(p.u.uLight, params.de ? params.light : 0); gl.uniform1f(p.u.uLightAng, params.lightAng * Math.PI / 180);
+  gl.uniform1f(p.u.uGlow, params.de ? params.glow : 0); gl.uniform1f(p.u.uBase, tone.base);
+  gl.uniform1f(p.u.uRelief, params.relief); gl.uniform1f(p.u.uDpr, Math.max(1, Math.sqrt((W * H) / (cssW * cssH))));
+  const ic = params.inkAuto && lutStops ? ColorEngine.ink(lutStops) : ColorEngine.hex(params.interior).map(ColorEngine.lin); gl.uniform3f(p.u.uInterior, ic[0], ic[1], ic[2]);
+  gl.uniform1i(p.u.uAccSrgb, acc.srgb ? 1 : 0);
+}
+// the glaze map follows the front data layer (full resolution only): rebuilt when that layer changes, so a settled
+// view, the gradient flow and the anti-aliasing passes reuse it
+function ensureGlaze(){
+  const F = layers[front];
+  if (!floatData || !glz.t.length || !(params.glaze > 0) || !F || !F.seq || F.w !== W || F.h !== H){ glz.src = null; return; }
+  if (glz.src === F && glz.gen === F.gen && glz.seq === F.seq) return;
+  const [A, B] = glz.t; gl.bindVertexArray(vao);
+  let p = sh.gzx(); gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, A.fbo); gl.viewport(0, 0, A.w, A.h);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.tex); gl.uniform1i(p.u.uSrc, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const st = Math.max(1, Math.sqrt((W * H) / (cssW * cssH)) * 0.75);
+  p = sh.gzb(); gl.useProgram(p.p); gl.uniform1i(p.u.uSrc, 0); gl.uniform1f(p.u.uStep, st);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, B.fbo); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.uniform2i(p.u.uDir, 1, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, A.fbo); gl.bindTexture(gl.TEXTURE_2D, B.tex); gl.uniform2i(p.u.uDir, 0, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  p = sh.gzf(); gl.useProgram(p.p); gl.uniform1i(p.u.uSrc, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, B.fbo); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.drawArrays(gl.TRIANGLES, 0, 3);   // final map in B
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  glz.src = F; glz.gen = F.gen; glz.seq = F.seq;
+}
+function glazeUniforms(p){
+  const on = glz.src && glz.src === layers[front] && params.glaze > 0;
+  if (on){ layerXform(glz.src, glz.X); if (!glz.X[3]) return glazeUniforms0(p); }
+  else return glazeUniforms0(p);
+  gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, glz.t[1].tex); gl.uniform1i(p.u.uGz, 7);
+  gl.uniform1i(p.u.uGzOn, 1); gl.uniform4f(p.u.uGzX, glz.X[0], glz.X[1], glz.X[2], 0); gl.uniform1f(p.u.uGlaze, params.glaze);
+}
+function glazeUniforms0(p){ gl.uniform1i(p.u.uGzOn, 0); gl.uniform1f(p.u.uGlaze, 0); if (p.u.uGz){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, null); gl.uniform1i(p.u.uGz, 7); } }
+let aaSplat = true, AA_F = 0.5, AA_R = 0;
+function accumulate(src, first, jit, splat){
+  ensureGlaze();
+  const p = sh.accum(); gl.useProgram(p.p); gl.bindVertexArray(vao);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, acc.fbo); gl.viewport(0, 0, W, H);
+  if (!first){ gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.uniform1i(p.u.uB, 0);
+  gl.uniform1i(p.u.uFirst, first ? 1 : 0);
+  // tent radius: a little wider when there are only two passes (centre + quincunx), so the corner samples count
+  glazeUniforms(p); gl.useProgram(p.p);
+  gl.uniform1i(p.u.uSplat, splat ? 1 : 0); gl.uniform1f(p.u.uR, AA_R || (aaPasses() <= 2 ? 1.0 : 0.85)); gl.uniform2f(p.u.uJ, jit ? jit[0] : 0, jit ? jit[1] : 0);
+  colorUniforms(p);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  frames++;
+  gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+// the data of the first extra anti-aliasing pass stays in the back layer until it is written again: with it the
+// accumulator is rebuilt at once, for a new colouring or every frame of the gradient flow, without computing anything
+let keep = null;
+const keepOk = () => !!keep && floatData && keep.L === layers[1 - front] && keep.L.gen === keep.gen && keep.L.seq === viewSeq && keep.L.pseq === paramSeq && keep.L.w === W && keep.L.h === H;
+function rebuildAcc(){ resetAcc(); if (aaGoal() >= 2 && keepOk()){ accumulate(keep.L, false, keep.jit, keep.splat); acc.n = 2; } }
+function resetAcc(){ const F = layers[front]; accumulate(F, true); acc.view = F.view; acc.seq = F.seq; acc.pseq = F.pseq; acc.cseq = colorSeq; acc.n = 1; compDirty = true; }
+const accExact = () => acc.n > 0 && acc.seq === viewSeq && acc.pseq === paramSeq && acc.cseq === colorSeq;
+function composite(){
+  const F = layers[front], B = layers[1 - front];
+  let am = 0;
+  if (accExact()) am = 1;
+  else if (acc.n > 0 && acc.cseq === colorSeq && !params.cycle){ layerXform(acc, XA); if (XA[3]) am = 2; }
+  if (am === 1) XF[3] = 0; else layerXform(F, XF);
+  const hb = am !== 1 && pass && pass.kind === 'base' && pass.anyDone && B.seq === viewSeq ? 1 : 0;
+  if (am === 0 && !XF[3] && !hb) return false;     // nothing valid for this view yet: keep the previous frame on screen
+  ensureGlaze();
+  const p = sh.composite(); gl.useProgram(p.p); gl.bindVertexArray(vao); glazeUniforms(p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.tex); gl.uniform1i(p.u.uF, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.tex); gl.uniform1i(p.u.uB, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, acc.tex); gl.uniform1i(p.u.uAcc, 2);
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, fadeTex); gl.uniform1i(p.u.uFade, 4);
+  const xt = !!(F.xt && F.tX); gl.uniform1i(p.u.uXT, xt ? 1 : 0);
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, xt ? F.tX : refTex); gl.uniform1i(p.u.uTX, 5);
+  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, xt ? F.tY : refTex); gl.uniform1i(p.u.uTY, 6);
+  colorUniforms(p);
+  gl.uniform4fv(p.u.uXF, XF); gl.uniform4fv(p.u.uXA, am === 2 ? XA : [0, 0, 0, 0]);
+  gl.uniform2f(p.u.uSF, F.w, F.h); gl.uniform2f(p.u.uSA, W, H); gl.uniform2f(p.u.uSB, W, H);
+  gl.uniform1i(p.u.uHB, hb); gl.uniform1i(p.u.uAM, am); gl.uniform1f(p.u.uAK, 1 / Math.max(1, acc.n)); gl.uniform1f(p.u.uT, TILE);
+  gl.uniform3f(p.u.uBg, 0.0009, 0.0012, 0.0021); gl.uniform1f(p.u.uVig, 0.3);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  frames++; return true;
 }
 
+/* ---------- scheduler: what the GPU does next ---------- */
+function schedule(now, moving){
+  if (!refUsable(view)) return;
+  // a second background job may be queued behind the one in flight (never during motion)
+  if (job && (jobQ.length >= PIPE - 1 || job.calib || moving || zoomAnim.pending || dragging || !(job.kind === 'base' || job.kind === 'aa'))) return;
+  const F = layers[front];
+  if (!(F.seq === viewSeq && F.pseq === paramSeq)){
+    if (job) return;
+    if (F.seq === viewSeq && F.dseq === dataSeq && F.jump === jumpSeq && F.w === W && F.h === H){ F.pseq = paramSeq; F.full = false; pass = null; }   // only the iteration limit changed: refine in place
+    else { pass = null; if (canXaos(F)) issueXaos(F); else issuePreview(); return; }    // newest view first
+  }
+  // a pixel that runs off the end of a non-escaped reference rebases with |z| ~ 1 and loses its precision: while the
+  // orbit is shorter than the iteration limit (being extended), only previews are drawn
+  { const R = ref.cur; if (!R.escaped && R.len - 1 < params.maxIter) return; }
+  if (!F.full){                                                                               // then full resolution, in tiles
+    if (moving) return;
+    if (!pass || pass.kind !== 'base') startPass('base');
+    if (pass.queue.length) issueTiles();
+    return;
+  }
+  if (!accExact()) rebuildAcc();                                                              // then anti-aliasing samples
+  if (!floatData || acc.n >= aaGoal() || moving) return;
+  if (!pass || pass.kind !== 'aa') startPass('aa');
+  if (pass.queue.length) issueTiles();
+}
+function maybeSwap(now){
+  if (pass && pass.kind === 'base' && pass.donePx >= pass.total && !job && now - pass.fullT >= pass.tail){
+    front = 1 - front; layers[front].full = true; pass = null; compDirty = true;
+  }
+}
+const baseDone = () => { const F = layers[front]; return !!F && F.seq === viewSeq && F.pseq === paramSeq && F.full; };
+// Anti-aliasing samples are counted per screen point (CSS pixel): on a high-density display each device pixel is
+// a fraction of a point, so fewer samples per device pixel give the same smoothness at the size you can see.
+const aaTarget = () => Math.max(1, Math.round(params.aa / Math.max(1, (W * H) / (cssW * cssH))));
+// with splatted samples each pass serves about 2.8 pixels' worth of samples: fewer passes give the same smoothness
+const aaPasses = () => { const t = aaTarget(); return aaSplat && t > 1 ? Math.max(2, Math.round(t * AA_F)) : t; };
+// while the gradient flows, the accumulator is re-coloured every frame from the kept samples: two passes at most
+const aaGoal = () => params.cycle ? Math.min(aaPasses(), 2) : aaPasses();
+const settled = () => baseDone() && accExact() && (acc.n >= aaGoal() || !floatData) && !(job && job.kind === 'aa');
+
 /* ---------- main loop: runs only while there is something to do ---------- */
-let rafId = 0, lastT = 0, frames = 0, fpsT = 0, fps = 0, urlDirty = false, urlT = 0, capture = null, hudT = 0;
+let rafId = 0, lastT = 0, frames = 0, fpsT = 0, fps = 0, urlDirty = false, urlT = 0, capture = null, hudT = 0, frameMs = 16.7;
 const zoomAnim = { pending: 0, ax: 0, ay: 0 };
 const pointers = new Map(); let dragging = false;
 function wake(){ if (!rafId) rafId = requestAnimationFrame(frame); }
-function fullComplete(){ const l = full.layer; return l && l.seq === viewSeq && l.pseq === paramSeq && l.done >= l.h; }
 function frame(now){
   rafId = 0; const dt = lastT ? Math.min(100, now - lastT) : 16.7; lastT = now; frameMs = frameMs * 0.9 + dt * 0.1;
   if (gl.isContextLost()) return;
@@ -776,34 +1893,37 @@ function frame(now){
     zoomAnim.pending -= step; zoomAt(zoomAnim.ax, zoomAnim.ay, step);
   }
   manageRef();
-  pollFences(now);
-  const moving = zoomAnim.pending !== 0 || dragging || now - lastChange < 130;
-  const usable = refUsable(view);
-  if (usable){
-    const pf = preview.front, pb = preview.inflight;
-    if (!preview.inflight && !full.inflight && (!pf || pf.seq !== viewSeq || pf.pseq !== paramSeq)) issuePreview();
-    else if (!moving && !preview.inflight){
-      const l = full.layer;
-      if (l.seq !== viewSeq || l.pseq !== paramSeq){ if (!full.inflight){ l.view = snapView(); l.seq = viewSeq; l.pseq = paramSeq; l.done = 0; full.rows = Math.max(4, full.rows * 0.5); } }
-      if (l.seq === viewSeq && l.done < l.h && !full.inflight) issueStrip();
-    }
+  if (job && !job.doneAt && !job.slow && job.t0 > visT && now - job.t0 > 700){ job.slow = true; jobShrink = Math.max(1 / 512, jobShrink * 0.25); }
+  pollGPU(now);
+  const moving = zoomAnim.pending !== 0 || now - lastChange < 60;
+  maybeSwap(now);
+  for (let k = 0; k < PIPE; k++) schedule(now, moving);
+  if (updateFades(now)) compDirty = true;
+  if (tone.base !== tone.target){
+    const d = tone.target - tone.base, s = d * (1 - Math.exp(-dt / 320));
+    tone.base = Math.abs(d) < 0.02 * (1 + Math.abs(tone.target) * 0.001) ? tone.target : tone.base + s; colorSeq++; compDirty = true;
   }
-  if (params.cycle){ cyclePhase = (cyclePhase + params.cycle * dt * 0.00012) % 1; compDirty = true; }
-  if (compDirty){ composite(); compDirty = false; if (capture && fullComplete()){ const cb = capture; capture = null; cb(); } }
-  // FPS: frames actually presented during the last second
-  if (now - fpsT > 1000){ fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; }
-  if (now - hudT > 150){ hudT = now; updateHud(usable, moving); }
+  if (params.cycle){
+    cyclePhase = ((cyclePhase + params.cycle * dt * 0.00012) % 1 + 1) % 1; compDirty = true;
+    if (baseDone() && accExact() && !(pass && pass.kind === 'aa')) rebuildAcc();
+  }
+  if (compDirty){ composite(); compDirty = false; if (capture && settled()){ const cb = capture; capture = null; cb(); } }
+  if (now - fpsT > 1000){ fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; }   // frames actually presented
+  if (now - hudT > 150){ hudT = now; updateHud(moving); }
   if (urlDirty && !moving && now - urlT > 500){ urlT = now; urlDirty = false; writeUrl(); }
-  const busy = zoomAnim.pending || dragging || fences.length || ref.job || params.cycle || !fullComplete() || moving || urlDirty || capture;
-  if (busy) wake(); else { fps = 0; updateHud(usable, false); }
+  const busy = zoomAnim.pending || dragging || job || pass || ref.job || tone.base !== tone.target || !settled() || moving || urlDirty || capture;
+  if (busy) wake();
+  else if (params.cycle){ if (!wallMode) wake(); else if (!wallT) wallT = setTimeout(() => { wallT = 0; wake(); }, 30); }   // a wallpaper flows at ~30 fps
+  else { fps = 0; updateHud(false); }
 }
 
 /* ---------- navigation controller ---------- */
+function setFocus(ax, ay){ focus = [ax / cssW * W, H - ay / cssH * H]; }
 function zoomAt(ax, ay, dL){ // keep the complex point under (ax, ay) (CSS px) fixed
   const nl = Math.min(MAX_L, Math.max(MIN_L, view.L + dL)); dL = nl - view.L; if (!dL) return;
   const ox = (ax - cssW / 2) / cssH, oy = -(ay - cssH / 2) / cssH, f = 1 - Math.pow(2, dL);
   addScaled(0, ox * f, view.L); addScaled(1, oy * f, view.L);
-  view.L = nl; ensurePC(); touchView();
+  view.L = nl; ensurePC(); setFocus(ax, ay); touchView();
 }
 function pan(dx, dy){ addScaled(0, -dx / cssH, view.L); addScaled(1, dy / cssH, view.L); touchView(); }
 function animZoom(ax, ay, dL){ zoomAnim.ax = ax; zoomAnim.ay = ay; zoomAnim.pending += dL; wake(); }
@@ -822,7 +1942,7 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const p = pointers.get(e.pointerId); if (!p) return;
   const px = p.x, py = p.y; p.x = e.clientX; p.y = e.clientY;
-  if (pointers.size === 1 && dragging) pan(p.x - px, p.y - py);
+  if (pointers.size === 1 && dragging){ pan(p.x - px, p.y - py); setFocus(p.x, p.y); }
   else if (pointers.size === 2 && pinch){
     const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     pan(mx - pinch.mx, my - pinch.my); if (d > 4 && pinch.d > 4) zoomAt(mx, my, Math.log2(pinch.d / d));
@@ -833,7 +1953,7 @@ function endPointer(e){
   if (!pointers.has(e.pointerId)) return; pointers.delete(e.pointerId);
   if (pointers.size < 2) pinch = null;
   if (pointers.size === 0){
-    dragging = false; canvas.classList.remove('drag'); lastChange = performance.now();
+    dragging = false; canvas.classList.remove('drag');
     if (e.type === 'pointerup' && e.pointerType === 'touch' && Math.hypot(e.clientX - downX, e.clientY - downY) < 8){
       const t = performance.now(); if (t - lastTap < 320 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 30){ animZoom(e.clientX, e.clientY, -2); lastTap = 0; } else { lastTap = t; tapX = e.clientX; tapY = e.clientY; }
     }
@@ -850,7 +1970,11 @@ window.addEventListener('keydown', e => {
   else if (k === 'ArrowUp') pan(0, cssH * 0.12); else if (k === 'ArrowDown') pan(0, -cssH * 0.12);
   else if (k === 'r' || k === 'R') goPreset(0); else if (k === 'f' || k === 'F') toggleFs();
   else if (k === 's' || k === 'S') screenshot(); else if (k === 'h' || k === 'H') document.body.classList.toggle('hidden-ui');
-  else if (k === 'Escape') openPanel(false); else return;
+  else if (k === 'c' || k === 'C'){ const v = params.cycle ? 0 : 0.3; params.cycle = v; $('cycR').value = v; $('cycV').textContent = v ? '→ ' + v.toFixed(2) : 'off'; saveParams(); compDirty = true; wake(); toast(v ? 'Gradient flow on' : 'Gradient flow off'); }
+  else if (k === 'p' || k === 'P'){ const L = PALETTES.filter(p => p.stops), i = L.findIndex(p => p.id === params.palette); setPalette(L[(i + (e.shiftKey ? L.length - 1 : 1)) % L.length].id); toast(PALETTES.find(p => p.id === params.palette).name); }
+  else if (k === 'Escape'){ if (wallMode) setWall(false); else openPanel(false); }
+  else if (k === 'w' || k === 'W'){ openPanel(false); setWall(!wallMode); }
+  else return;
   e.preventDefault();
 });
 
@@ -871,44 +1995,58 @@ function randomLocation(){
 /* ---------- UI controller ---------- */
 const iterToSlider = n => Math.log2(n), sliderToIter = v => Math.round(Math.pow(2, v));
 function setIter(n, manual){
-  n = Math.max(64, Math.min(1000000, Math.round(n)));
+  if (manual && n > iterCap + 0.5 && params.maxIter >= iterCap) toast('Limited to ' + fmtInt(iterCap) + ' iterations: more would stall the GPU', 2600);
+  n = Math.max(64, Math.min(iterCap, Math.round(n)));
   if (manual){ params.autoIter = false; }
   if (n !== params.maxIter){ params.maxIter = n; paramSeq++; compDirty = true; wake(); }
   $('iterR').value = iterToSlider(n); $('iterV').textContent = n.toLocaleString('en-US'); $('iterV2').textContent = n.toLocaleString('en-US');
   $('autoT').setAttribute('aria-pressed', String(params.autoIter)); saveParams();
 }
-let saveT = 0; function saveParams(){ clearTimeout(saveT); saveT = setTimeout(() => store.set('params', params), 400); }
+function lowerIterCap(n, lost){
+  n = Math.max(5000, Math.round(n)); if (n >= iterCap) return;
+  iterCap = n; store.set('iterCap2', { n, t: Date.now() }); $('iterR').max = iterToSlider(iterCap);
+  if (params.maxIter > iterCap){ setIter(iterCap, false); if (!lost) toast('Iterations lowered to ' + fmtInt(iterCap) + ' to keep the GPU responsive', 3000); }
+}
+let saveT = 0; function saveParams(){ if (wallMode) return; clearTimeout(saveT); saveT = setTimeout(() => store.set('params', params), 400); }
 function toast(msg, ms = 1800){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
-const fmtInt = n => n.toLocaleString('en-US');
-function updateHud(usable, moving){
+const fmtInt = n => Math.round(n).toLocaleString('en-US');
+function updateHud(moving){
   const lz = (L0 - view.L) * Math.LOG10E * Math.LN2;
   $('zoomv').textContent = lz < 4 ? Math.pow(10, lz).toFixed(lz < 1 ? 2 : 0) + '×' : sci(lz, 2) + '×';
-  const R = ref.cur; const deepExp = pixelGeom(view, canvasH).e0 < -80;
-  const method = !R ? '…' : R.mode === 'double' ? 'float32 + double ref' : (deepExp ? 'float32 ext-exp + ' : 'float32 + ') + R.P + '-bit ref';
-  $('precv').textContent = method;
-  $('fpsv').textContent = moving || fences.length ? (fps ? Math.round(fps) : '…') : 'idle';
+  const R = ref.cur, g = pixelGeom(view, H), deepExp = g.e0 < -80, bla = R && g.e0 < -22 && blaOk(view);
+  $('precv').textContent = !R ? '…' : (deepExp ? 'float32·2ⁿ' : 'float32') + (bla ? ' + BLA' : '') + ' · ' + (R.mode === 'double' ? 'double ref' : R.P + '-bit ref');
+  $('fpsv').textContent = moving || job ? (fps ? Math.round(fps) : '…') : 'idle';
   $('fpsv').classList.toggle('warn', !!fps && fps < 30 && moving);
-  const st = $('status');
-  if (ref.job && !usable){ st.textContent = 'Computing ' + (ref.job.mode === 'big' ? ref.job.P + '-bit ' : '') + 'reference orbit… ' + Math.round(ref.progress * 100) + '%'; st.classList.add('on'); }
-  else if (ref.job && ref.progress > 0.05){ st.textContent = 'Refining reference orbit… ' + Math.round(ref.progress * 100) + '%'; st.classList.add('on'); }
+  const st = $('status'), usable = refUsable(view);
+  if (ref.job && ref.job.type === 'ref' && !usable){ st.textContent = 'Computing ' + (ref.job.mode === 'big' ? ref.job.P + '-bit ' : '') + 'reference orbit… ' + Math.round(ref.progress * 100) + '%'; st.classList.add('on'); }
   else st.classList.remove('on');
-  const l = full.layer; const pr = l && l.seq === viewSeq && l.pseq === paramSeq ? l.done / l.h : 0;
-  const bar = $('prog'); bar.style.width = (pr >= 1 ? 100 : pr * 100) + '%'; bar.style.opacity = pr >= 1 ? '0' : '1';
+  // progress bar: full-resolution tiles, then anti-aliasing samples (dimmer)
+  const bar = $('prog'); let pr = 1, dim = false;
+  if (!baseDone()) pr = pass && pass.kind === 'base' ? pass.donePx / pass.total : 0;
+  else if (floatData && aaGoal() > 1 && acc.n < aaGoal()){ pr = (acc.n + (pass && pass.kind === 'aa' ? pass.donePx / pass.total : 0)) / aaGoal(); dim = true; }
+  bar.style.width = (pr * 100) + '%'; bar.style.opacity = pr >= 1 ? '0' : dim ? '0.45' : '1';
   if ($('panel').classList.contains('open')){
     const digits = Math.max(8, Math.ceil((-view.L + 12) * 0.30103));
     $('reV').textContent = Fixed.formatDec(view.cx, view.PC, digits); $('imV').textContent = Fixed.formatDec(view.cy, view.PC, digits); $('hV').textContent = heightStr(view.L);
-    $('iMethod').textContent = deepExp ? 'perturbation, extended exponent' : 'perturbation + rebasing';
+    $('iMethod').textContent = g.e0 >= -22 ? 'perturbation + rebasing, cycle detection' : 'perturbation + rebasing' + (deepExp ? ', extended exponent' : '') + (bla ? ', BLA skipping' : '');
     $('iRef').textContent = R ? (R.mode === 'double' ? '53-bit double' : R.P + '-bit integer') + ', ' + fmtInt(R.len) + (R.escaped ? ' (escapes)' : ' it') : 'pending';
-    $('iRefT').textContent = R ? R.ms + ' ms' + (RefEngine.usesWorker() ? ' (worker)' : ' (main)') : '–';
+    $('iRefT').textContent = R ? R.ms + ' ms' + (RefEngine.usesWorker() ? ' (worker)' : ' (main thread)') : '–';
+    $('iBla').textContent = !R || !R.bla ? '–' : !R.bla.levels ? 'none (orbit too short)' : g.e0 >= -22 ? 'off at this depth' : (bla ? '' : 'rebuilding · ') + R.bla.levels + ' levels, ' + fmtInt(R.bla.total) + ' entries, ' + R.bla.ms + ' ms';
     $('iPC').textContent = view.PC + ' bits';
-    $('iTgt').textContent = (floatData ? 'RGBA32F' : 'RGBA8 packed') + ' ' + (l ? l.w + '×' + l.h : '');
-    $('iGpu').textContent = lastGpuMs ? Math.round(lastGpuMs) + ' ms (≤ frame resolution)' : '–';
+    $('iTgt').textContent = (floatData ? 'RGBA32F' : 'RGBA8 packed') + ' ' + W + '×' + H;
+    $('iGpu').textContent = lastGpuMs ? lastGpuMs.toFixed(1) + ' ms per job' + (lastGpuExact ? ' (GPU timer)' : ' (fence, ±2 ms)') : '–';
+    $('iWork').textContent = stats.seq ? fmtInt(stats.mean) + ' steps/px · limit ' + fmtInt(params.maxIter) : '–';
+    $('iAA').textContent = !floatData ? 'unavailable' : Math.min(acc.n, aaGoal()) + ' / ' + aaGoal() + ' per pixel' + (params.cycle && aaGoal() < aaPasses() ? ' while flowing' : '') + (aaTarget() < params.aa ? ' (' + params.aa + ' per point)' : '');
     $('iProg').textContent = Math.round(pr * 100) + '%';
   }
 }
 // URL-based view sharing: #re=…&im=…&h=…&it=…&pal=…
 function viewDigits(){ return Math.max(12, Math.ceil((-view.L + 28) * 0.30103)); }   // ~2^-17 of a pixel
-function urlFor(){ const d = viewDigits(); return '#re=' + Fixed.formatDec(view.cx, view.PC, d) + '&im=' + Fixed.formatDec(view.cy, view.PC, d) + '&h=' + heightStr(view.L) + '&it=' + (params.autoIter ? 'auto' : params.maxIter) + '&pal=' + params.palette; }
+function urlFor(wall){ const d = viewDigits(); let u = '#re=' + Fixed.formatDec(view.cx, view.PC, d) + '&im=' + Fixed.formatDec(view.cy, view.PC, d) + '&h=' + heightStr(view.L) + '&it=' + (params.autoIter ? 'auto' : params.maxIter) + '&pal=' + params.palette;
+  if (wall || (wall !== false && wallMode)){ u += '&wall=1'; for (const [k, key] of Object.entries(WALL_KEYS)) if (key !== 'palette') u += '&' + k + '=' + +(+params[key]).toFixed(3); }
+  return u; }
+function wallLink(){ return location.href.split('#')[0] + urlFor(true); }
+function setWall(on){ wallMode = on; document.body.classList.toggle('wall', on); if (!on) saveParams(); writeUrl(); compDirty = true; wake(); }
 function writeUrl(){ try { history.replaceState(null, '', urlFor()); } catch (e) {} }
 function readUrl(){
   const h = location.hash.slice(1); if (!h) return false; const q = new URLSearchParams(h);
@@ -921,12 +2059,15 @@ function readUrl(){
 window.addEventListener('hashchange', () => { if (location.hash.slice(1) !== urlFor().slice(1)) readUrl(); });
 
 function goPreset(i){ const p = PRESETS[i]; if (p.it === 'auto'){ params.autoIter = true; setIter(p.it0 || Math.min(depthIter(parseHeight(p.h)), 20000), false); } else setIter(p.it, true); setView(p.re, p.im, parseHeight(p.h)); $('presetS').value = String(i); }
-function setPalette(id){ params.palette = id; $('palS').value = id; $('palD').value = id; $('gradBox').hidden = id !== 'custom'; colorDirty = true; compDirty = true; saveParams(); wake(); }
-function openPanel(on){ $('panel').classList.toggle('open', on); $('setBtn').setAttribute('aria-expanded', String(on)); if (on) updateHud(true, false); }
+function colorChanged(){ colorSeq++; compDirty = true; saveParams(); wake(); }
+function setPalette(id){ params.palette = id; $('palS').value = id; $('palD').value = id; $('gradBox').hidden = id !== 'custom'; colorDirty = true;
+  for (const b of document.querySelectorAll('.pal')) b.setAttribute('aria-checked', String(b.dataset.id === id));
+  colorChanged(); }
+function openPanel(on){ $('panel').classList.toggle('open', on); $('setBtn').setAttribute('aria-expanded', String(on)); if (on) updateHud(false); }
 function toggleFs(){ const d = document; if (!d.fullscreenElement && !d.webkitFullscreenElement){ const el = d.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || (() => toast('Fullscreen is not available here'))).call(el); } else (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
 function screenshot(){
   const go = () => canvas.toBlob(b => { if (!b){ toast('Could not create PNG'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'infinite-' + heightStr(view.L).replace(/\./, '_') + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('PNG saved'); }, 'image/png');
-  capture = go; compDirty = true; if (!fullComplete()) toast('Finishing the full-resolution render…', 2600); wake();
+  capture = go; compDirty = true; if (!settled()) toast('Finishing the render…', 2600); wake();
 }
 function renderFavs(){
   const favs = store.get('favs', []); const ul = $('favs'); ul.textContent = '';
@@ -941,55 +2082,94 @@ function bindUI(){
   PRESETS.forEach((p, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = p.name; $('presetS').append(o); });
   $('presetS').onchange = e => goPreset(+e.target.value);
   $('palS').onchange = e => setPalette(e.target.value); $('palD').onchange = e => setPalette(e.target.value);
+  $('iterR').max = iterToSlider(iterCap);
   $('iterR').oninput = e => setIter(sliderToIter(+e.target.value), true);
   $('autoT').onclick = () => { params.autoIter = !params.autoIter; setIter(params.maxIter, false); if (params.autoIter){ paramSeq++; wake(); } };
   $('zIn').onclick = () => animZoom(cssW / 2, cssH / 2, -1); $('zOut').onclick = () => animZoom(cssW / 2, cssH / 2, 1);
   $('resetB').onclick = () => goPreset(0); $('randB').onclick = randomLocation; $('shotB').onclick = screenshot; $('fsB').onclick = toggleFs;
   $('setBtn').onclick = () => openPanel(!$('panel').classList.contains('open')); $('closeP').onclick = () => openPanel(false);
-  $('qualS').value = String(params.quality); $('qualS').onchange = e => { params.quality = +e.target.value; paramSeq++; resize(true); saveParams(); };
+  if (!floatData){ $('qualS').value = '1'; $('qualS').disabled = true; } else $('qualS').value = String(params.aa);
+  $('qualS').onchange = e => { params.aa = +e.target.value; saveParams(); compDirty = true; wake(); };
   const rng = (id, out, key, fmt, recompute) => { const r = $(id); r.value = params[key]; const show = () => { $(out).textContent = fmt(+r.value); }; show();
-    r.oninput = () => { params[key] = +r.value; show(); if (recompute){ paramSeq++; } compDirty = true; saveParams(); wake(); }; };
+    r.oninput = () => { params[key] = +r.value; show(); if (recompute){ paramSeq++; dataSeq++; compDirty = true; saveParams(); wake(); } else colorChanged(); }; };
   rng('deR', 'deV', 'deStr', v => v.toFixed(2)); rng('ltR', 'ltV', 'light', v => v.toFixed(2)); rng('laR', 'laV', 'lightAng', v => v + '°');
   rng('denR', 'denV', 'density', v => Math.pow(2, v).toFixed(2) + '×'); rng('offR', 'offV', 'offset', v => v.toFixed(2));
   rng('cycR', 'cycV', 'cycle', v => v ? (v > 0 ? '→ ' : '← ') + Math.abs(v).toFixed(2) : 'off');
   const sup = n => String(n).split('').map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('');
   rng('bailR', 'bailV', 'bailExp', v => '2' + sup(v), true);
-  $('mapS').value = String(params.map); $('mapS').onchange = e => { params.map = +e.target.value; compDirty = true; saveParams(); wake(); };
+  $('mapS').value = String(params.map); $('mapS').onchange = e => { params.map = +e.target.value; colorChanged(); };
   const de = $('deT'); const showDe = () => { de.setAttribute('aria-pressed', String(params.de)); de.textContent = params.de ? 'On' : 'Off'; };
-  showDe(); de.onclick = () => { params.de = !params.de; showDe(); paramSeq++; compDirty = true; saveParams(); wake(); };
-  $('inC').value = params.interior; $('inC').oninput = e => { params.interior = e.target.value; compDirty = true; saveParams(); wake(); };
-  [...$('gradBox').querySelectorAll('input')].forEach((inp, i) => { inp.value = params.custom[i]; inp.oninput = () => { params.custom[i] = inp.value; colorDirty = true; compDirty = true; saveParams(); wake(); }; });
+  showDe(); de.onclick = () => { params.de = !params.de; showDe(); paramSeq++; dataSeq++; colorChanged(); };
+  $('inC').value = params.interior; $('inC').oninput = e => { params.interior = e.target.value; params.inkAuto = false; colorChanged(); };
+  rng('glR', 'glV', 'glow', v => v.toFixed(2)); rng('rfR', 'rfV', 'relief', v => v ? v.toFixed(2) : 'off'); rng('gzR', 'gzV', 'glaze', v => v ? v.toFixed(2) : 'off');
+  // looks: glaze (smooth glazed bands, every grain embossed), glazed filigree, luminous (inked filaments, gloss, glow)
+  const LOOKS = { glaze: { deR: 0, ltR: 0.15, glR: 0, rfR: 0.55, gzR: 0.85 }, filigree: { deR: 0.12, ltR: 0.3, glR: 0.15, rfR: 0.6, gzR: 0.5 }, luminous: { deR: 0.38, ltR: 0.6, glR: 0.45, rfR: 0.25, gzR: 0 } };
+  const showLook = () => { const m = Object.keys(LOOKS).find(n => Object.entries(LOOKS[n]).every(([id, v]) => Math.abs(+$(id).value - v) < 0.005)); $('lookS').value = m || 'custom'; };
+  $('lookS').onchange = e => { const L = LOOKS[e.target.value]; if (!L) return; for (const [id, v] of Object.entries(L)){ $(id).value = v; $(id).oninput(); } showLook(); };
+  for (const id of ['deR', 'ltR', 'glR', 'rfR', 'gzR']){ const f = $(id).oninput; $(id).oninput = () => { f(); showLook(); }; }
+  showLook();
+  for (const p of PALETTES){ if (!p.stops) continue; const b = document.createElement('button'); b.className = 'pal'; b.dataset.id = p.id; b.setAttribute('role', 'radio'); b.title = p.name;
+    b.setAttribute('aria-label', p.name); b.style.background = ColorEngine.css(p.stops); b.innerHTML = '<span>' + p.name + '</span>'; b.onclick = () => setPalette(p.id); $('pals').append(b); }
+  [...$('gradBox').querySelectorAll('input')].forEach((inp, i) => { inp.value = params.custom[i]; inp.oninput = () => { params.custom[i] = inp.value; colorDirty = true; colorChanged(); }; });
   $('copyB').onclick = () => { const u = location.href.split('#')[0] + urlFor(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Link copied'), () => { writeUrl(); toast('Link is in the address bar'); }); };
   $('saveFavB').onclick = () => { const favs = store.get('favs', []); const d = viewDigits(); const lz = (L0 - view.L) * Math.LOG10E * Math.LN2;
     favs.unshift({ name: 'View ' + (favs.length + 1) + ' · ' + (lz < 4 ? Math.pow(10, lz).toFixed(0) : sci(lz, 1)) + '×', re: Fixed.formatDec(view.cx, view.PC, d), im: Fixed.formatDec(view.cy, view.PC, d), h: heightStr(view.L), it: params.autoIter ? 'auto' : params.maxIter, pal: params.palette });
     store.set('favs', favs.slice(0, 40)); renderFavs(); toast('Saved to favourites'); };
   if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) $('fsB').hidden = true;
+  $('wallB').onclick = () => { openPanel(false); setWall(true); toast('Wallpaper mode · Esc to leave'); };
+  $('wallOpenB').onclick = () => window.open(wallLink(), '_blank', 'noopener');
+  $('wallCopyB').onclick = () => { const u = wallLink(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Wallpaper link copied'), () => { prompt('Wallpaper link:', u); }); };
   renderFavs(); setPalette(params.palette); setIter(params.maxIter, false);
 }
 
 /* ---------- lifecycle ---------- */
 let resizeT = 0;
 new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(() => { resize(false); compDirty = true; wake(); }, 60); }).observe(canvas);
-document.addEventListener('visibilitychange', () => { if (!document.hidden){ lastT = 0; wake(); } });
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); RefEngine.cancel(); ref.job = null; fences.length = 0; toast('GPU context lost, waiting to restore…', 4000); });
-canvas.addEventListener('webglcontextrestored', () => { initGL(); requestRef(); paramSeq++; viewSeq++; wake(); });
+let visT = 0;
+document.addEventListener('visibilitychange', () => { visT = performance.now(); if (!document.hidden){ lastT = 0; wake(); } });
+// If the GPU resets (usually a job that ran too long), lower the iteration limit and save it at once,
+// so neither the restored context nor a reload repeats the stall.
+let lostT = 0;
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); RefEngine.cancel(); ref.job = null; job = null; jobQ = []; pass = null;
+  if (pollT){ clearTimeout(pollT); pollT = 0; }
+  lowerIterCap(Math.min(params.maxIter, iterCap) / 4, true);
+  store.set('params', params); writeUrl();
+  toast('The GPU reset. Iterations lowered to ' + fmtInt(params.maxIter) + '; restoring…', 5000);
+  clearTimeout(lostT); lostT = setTimeout(() => { if (gl.isContextLost()) fail('The GPU reset and the browser has not given the page its graphics back yet. Reload the page: the iteration limit has been lowered so it will not happen again.'); }, 5000);
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  clearTimeout(lostT); $('fallback').hidden = true;
+  try { initGL(); } catch (e) { return; }
+  stats.valid = false; paramSeq++; dataSeq++; viewSeq++; jumpSeq++; acc.n = 0; compDirty = true; wake();
+});
 
 try {
-  initGL(); bindUI();
+  initGL(); bindUI(); if (wallMode) document.body.classList.add('wall');
   if (!readUrl()) goPreset(0);
   wake();
 } catch (e) { console.error(e); if ($('fallback').hidden) fail('INFINITE could not start: ' + e.message); }
 
 // test and debugging hooks
 window.INFINITE = {
-  view, params, PRESETS, Fixed, goPreset, setView: (re, im, h) => setView(re, im, parseHeight(String(h))), setIter,
-  state: () => ({ viewSeq, paramSeq, floatData, ref: ref.cur && { mode: ref.cur.mode, P: ref.cur.P, len: ref.cur.len, escaped: ref.cur.escaped, ms: ref.cur.ms }, refBusy: !!ref.job, full: full.layer && { w: full.layer.w, h: full.layer.h, done: full.layer.done, seq: full.layer.seq }, complete: fullComplete(), maxIter: params.maxIter, fps, rows: full.rows, pscale: preview.scale, gpuMs: lastGpuMs, frameMs, fences: fences.length }),
-  idle: () => new Promise(res => { const t = () => fullComplete() && !ref.job && !zoomAnim.pending ? res(true) : setTimeout(t, 50); t(); }),
-  // read the full-resolution data texture (float targets only) for numerical validation
-  readFull(x, y, w, h){ const l = full.layer; const b = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo); gl.readPixels(x, y, w, h, gl.RGBA, gl.FLOAT, b); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return b; },
-  pixelToC(x, y){ const l = full.layer; const g = pixelGeom(l.view, l.h); const v = l.view; const ox = (x + 0.5 - l.w / 2) * g.step, oy = (y + 0.5 - l.h / 2) * g.step; return { P: v.PC, cx: v.cx + Fixed.fromNum(ox, v.PC + g.e0), cy: v.cy + Fixed.fromNum(oy, v.PC + g.e0) }; },
+  view, params, PRESETS, PALETTES, Fixed, goPreset, setPalette, colorChanged, setView: (re, im, h) => setView(re, im, parseHeight(String(h))), setIter,
+  state: () => ({ viewSeq, paramSeq, floatData, timer: !!timerExt, W, H,
+    ref: ref.cur && { mode: ref.cur.mode, P: ref.cur.P, len: ref.cur.len, escaped: ref.cur.escaped, ms: ref.cur.ms, bla: ref.cur.bla && { levels: ref.cur.bla.levels, total: ref.cur.bla.total, lc: ref.cur.bla.lc, ms: ref.cur.bla.ms }, blaActive: blaOk(view) },
+    refBusy: !!ref.job, complete: baseDone(), settled: settled(), aa: acc.n, maxIter: params.maxIter, fps, rate: grant.preview, scale: lastScale, gpuMs: lastGpuMs, exact: lastGpuExact, meanWork: stats.mean, frameMs, pass: pass && { kind: pass.kind, done: pass.donePx / pass.total } }),
+  // read the full-resolution data layer (float targets only) for numerical validation
+  frontLayer: () => layers[front], aaCfg(o){ if ('splat' in o) aaSplat = !!o.splat; if ('r' in o) AA_R = o.r; if ('f' in o) AA_F = o.f; }, aaRestart(){ dropJob(); pass = null; acc.n = 0; wake(); },
+  readFull(x, y, w, h){ const l = layers[front]; const b = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo); gl.readPixels(x, y, w, h, gl.RGBA, gl.FLOAT, b); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return b; },
+  pixelToC(x, y){ const l = layers[front]; const g = pixelGeom(l.view, l.h); const v = l.view; const ox = (x + 0.5 - l.w / 2) * g.step, oy = (y + 0.5 - l.h / 2) * g.step; return { P: v.PC, cx: v.cx + Fixed.fromNum(ox, v.PC + g.e0), cy: v.cy + Fixed.fromNum(oy, v.PC + g.e0) }; },
   snapshot(){ composite(); return canvas.toDataURL('image/png'); },
-  zoomAt, pan
+  zoomAt, pan, animZoom,
+  // synchronous timing of one full-resolution compute of the current view (benchmark only)
+  benchRect(x, y, w, h){ if (job || !refUsable(view)) return -1; const B = layers[1 - front]; B.view = snapView(); B.seq = -1; B.w = W; B.h = H; const px = new Float32Array(4);
+    const t0 = performance.now(); computePass(B, [{ x, y, w, h }], NOJIT); gl.bindFramebuffer(gl.FRAMEBUFFER, B.fbo); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.FLOAT, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return [performance.now() - t0, px[3]]; },
+  thr: () => [thr, thrMax], xaos: () => [nXaos, lastLines[0], lastLines[1], grant.xaos, lastLines[2], lastLines[3]], jobLog, lost: () => gl.isContextLost(),
+  bench(){ if (job || !refUsable(view)) return -1; const B = layers[1 - front]; B.view = snapView(); B.seq = -1; B.w = W; B.h = H; const px = new Float32Array(4);
+    const t0 = performance.now(); computePass(B, [{ x: 0, y: 0, w: W, h: H }], NOJIT); gl.bindFramebuffer(gl.FRAMEBUFFER, B.fbo); gl.readPixels(0, 0, 1, 1, gl.RGBA, floatData ? gl.FLOAT : gl.UNSIGNED_BYTE, floatData ? px : new Uint8Array(4)); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return performance.now() - t0; }
 };
 }
 }
