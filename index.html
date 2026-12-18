@@ -53,6 +53,16 @@ body.hidden-ui .ui{opacity:0;pointer-events:none}
 .status.on{opacity:1}
 
 /* dock */
+.ruler{position:fixed;right:max(10px,env(safe-area-inset-right));top:50%;height:min(46vh,420px);width:46px;transform:translateY(-50%);z-index:3;pointer-events:none}
+.ruler canvas{width:100%;height:100%;display:block;position:relative}
+.ruler::before{content:"";position:absolute;inset:-30px -14px -30px -40px;background:radial-gradient(closest-side,rgba(4,6,12,.4),rgba(4,6,12,.14) 60%,transparent);filter:blur(6px)}
+@media (max-width:760px){ .ruler{display:none} }
+.mini{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 68px);z-index:5;padding:5px;border-radius:14px;cursor:crosshair;touch-action:none}
+.mini canvas{display:block;width:180px;height:120px;border-radius:10px}
+.mini span{position:absolute;right:11px;bottom:8px;font:500 10px var(--mono);color:rgba(255,255,255,.72);text-shadow:0 1px 3px rgba(0,0,0,.8);pointer-events:none}
+.iconbtn:disabled{opacity:.32;pointer-events:none}
+@media (max-width:1100px){ .mini canvas{width:132px;height:88px} }
+@media (max-width:760px){ .mini{display:none} }
 .dock{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:6px;border-radius:18px;z-index:5;max-width:calc(100vw - 20px)}
 .dock .sep{width:1px;height:26px;background:var(--line);margin:0 6px;flex:none}
 .dock>*{flex:none}
@@ -86,6 +96,7 @@ select option{background:#0b111b}
 .row select{min-width:150px}
 .row input[type=range]{width:150px}
 .row output{font:12px var(--mono);color:var(--ink);min-width:44px;text-align:right}
+.btn.on{border-color:var(--acc);color:var(--acc);box-shadow:var(--glow)}
 .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .btn{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:rgba(8,12,20,.5);font-size:12.5px;transition:all .2s}
 .btn:hover{border-color:var(--acc);color:var(--acc)}
@@ -171,6 +182,8 @@ body.wall .toast{bottom:24px}
   <button class="iconbtn glass" id="setBtn" aria-label="Settings" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div class="status glass ui" id="status" role="status" aria-live="polite"></div>
+<div class="mini glass ui" id="mini" title="Where you are in the whole set: click or drag to go there"><canvas id="miniC" width="360" height="240" aria-label="Overview map"></canvas><span id="miniD"></span></div>
+<div class="ruler ui" aria-hidden="true"><canvas id="rulerC"></canvas></div>
 <div class="mag ui" aria-hidden="true"><div id="magv">1<sup>×</sup></div><div id="magc">magnification</div></div>
 
 <div class="dock glass ui" role="toolbar" aria-label="Explorer controls">
@@ -182,6 +195,7 @@ body.wall .toast{bottom:24px}
   <select id="palD" aria-label="Color palette"></select>
   <span class="sep"></span>
   <button class="iconbtn" id="jrnB" aria-label="Journey: fly in from the whole set" title="Journey: fly in from the whole set (J)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="0.9" fill="currentColor"/></svg></button>
+  <button class="iconbtn" id="backB" aria-label="Back to the previous place" title="Back (B) · forward (Shift B)" disabled><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button class="iconbtn" id="resetB" aria-label="Reset view" title="Reset view (R)"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
   <button class="iconbtn" id="randB" aria-label="Random location" title="Random location"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg></button>
   <button class="iconbtn" id="shotB" aria-label="Save PNG screenshot" title="Save PNG (S)"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
@@ -195,7 +209,8 @@ body.wall .toast{bottom:24px}
       <h3>Location</h3>
       <div class="row"><span>Preset</span><select id="presetS" aria-label="Preset location"></select></div>
       <div class="coord" style="margin-top:8px"><b>Re</b><span id="reV">–</span><b>Im</b><span id="imV">–</span><b>Height</b><span id="hV">–</span></div>
-      <div class="btnrow"><button class="btn" id="copyB">Copy link</button><button class="btn" id="saveFavB">Save favourite</button></div>
+      <div class="btnrow"><button class="btn" id="copyB">Copy link</button><button class="btn" id="tourB" title="Fly from one deep preset to the next, lingering at each (T)">Tour</button><button class="btn" id="saveFavB">Save favourite</button></div>
+      <div class="row" style="margin-top:8px"><span>Journey speed</span><input type="range" id="jsR" min="0.4" max="5" step="0.1" aria-label="Journey speed in octaves per second"><output id="jsV">1.3</output></div>
       <ul class="favs" id="favs"></ul>
     </section>
     <section class="sec">
@@ -228,6 +243,7 @@ body.wall .toast{bottom:24px}
     <section class="sec">
       <h3>Wallpaper</h3>
       <div class="btnrow"><button class="btn" id="wallB">Wallpaper mode</button><button class="btn" id="wallCopyB">Copy wallpaper link</button><button class="btn" id="wallOpenB">Open in new tab</button></div>
+      <div class="row"><span>Tour the deep presets</span><button class="tog" id="wallTourT" aria-pressed="false" title="The wallpaper keeps flying from one deep preset to the next">Off</button></div>
       <div class="row"><span>Fly in when it opens</span><button class="tog" id="wallFlyT" aria-pressed="false" title="The wallpaper starts with a journey from the whole set down to this view">Off</button></div>
       <p class="hint">Shows this exact view, colours and gradient flow full screen with no interface (Esc or W to leave). To make it your Mac's desktop background, paste the wallpaper link into a wallpaper app that shows web pages, such as Plash from the Mac App Store.</p>
     </section>
@@ -251,7 +267,7 @@ body.wall .toast{bottom:24px}
   </div>
 </aside>
 <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
-<div class="keys glass ui" id="keys" role="dialog" aria-label="Keyboard shortcuts" hidden><h3>Keys</h3><div class="kgrid"><div><kbd>Drag</kbd><span>Pan</span></div><div><kbd>Scroll · pinch</kbd><span>Zoom</span></div><div><kbd>Double-click</kbd><span>Zoom in · Shift out</span></div><div><kbd>+ −</kbd><span>Zoom</span></div><div><kbd>Arrows</kbd><span>Pan</span></div><div><kbd>J</kbd><span>Journey from the whole set</span></div><div><kbd>P / Shift P</kbd><span>Next / previous palette</span></div><div><kbd>C</kbd><span>Gradient flow</span></div><div><kbd>W</kbd><span>Wallpaper mode</span></div><div><kbd>H</kbd><span>Hide interface</span></div><div><kbd>F</kbd><span>Fullscreen</span></div><div><kbd>S</kbd><span>Save PNG</span></div><div><kbd>R</kbd><span>Reset view</span></div><div><kbd>?</kbd><span>This card</span></div></div></div>
+<div class="keys glass ui" id="keys" role="dialog" aria-label="Keyboard shortcuts" hidden><h3>Keys</h3><div class="kgrid"><div><kbd>Drag</kbd><span>Pan</span></div><div><kbd>Scroll · pinch</kbd><span>Zoom</span></div><div><kbd>Double-click</kbd><span>Zoom in · Shift out</span></div><div><kbd>+ −</kbd><span>Zoom</span></div><div><kbd>Arrows</kbd><span>Pan</span></div><div><kbd>J</kbd><span>Journey from the whole set</span></div><div><kbd>T</kbd><span>Tour the deep presets</span></div><div><kbd>P / Shift P</kbd><span>Next / previous palette</span></div><div><kbd>C</kbd><span>Gradient flow</span></div><div><kbd>W</kbd><span>Wallpaper mode</span></div><div><kbd>H</kbd><span>Hide interface</span></div><div><kbd>F</kbd><span>Fullscreen</span></div><div><kbd>S</kbd><span>Save PNG</span></div><div><kbd>R</kbd><span>Reset view</span></div><div><kbd>B / Shift B</kbd><span>Back / forward</span></div><div><kbd>?</kbd><span>This card</span></div></div></div>
 <div class="fallback" id="fallback" hidden><div class="glass"><h2>INFINITE</h2><p id="fallbackMsg">This explorer needs WebGL 2, which this browser or device does not provide. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration enabled.</p></div></div>
 
 <script>
@@ -1019,9 +1035,10 @@ void main(){
 // deviation, and the share escaped; step 2: separable blur (weighted by that share)
 const GZX = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uSrc; out vec4 o;
+uniform sampler2D uSrc, uFd; uniform int uMask; uniform float uT; out vec4 o;
 void main(){
   ivec2 c = ivec2(gl_FragCoord.xy) * 2, mx = textureSize(uSrc, 0) - 1;
+  if (uMask == 1 && texelFetch(uFd, ivec2(vec2(c) / uT), 0).r == 0.0){ o = vec4(0.0); return; }   // tile not computed yet
   float v[9]; float s = 0.0, n = 0.0;
   for (int k = 0; k < 9; k++){ float m = texelFetch(uSrc, clamp(c + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), mx), 0).x; v[k] = m; if (m > 0.0){ s += m; n += 1.0; } }
   if (n == 0.0){ o = vec4(0.0); return; }
@@ -1213,7 +1230,7 @@ let jumpSeq = 0, viewSeq = 1, paramSeq = 1, dataSeq = 1, colorSeq = 1, lastChang
 const params = {
   maxIter: 512, autoIter: true, bailExp: 16, de: true, deStr: 0, light: 0.15, lightAng: 135, glow: 0, relief: 0.85, glaze: 0.85, depth: 0.6,
   aa: 16, palette: 'nebula', map: 2, density: 0, offset: 0, cycle: reduceMotion ? 0 : 0.3, interior: '#000000', inkAuto: true,
-  custom: ['#05010f', '#3b1a8f', '#ff5ec4', '#ffe9a8', '#1bd6ff'], look: 4
+  custom: ['#05010f', '#3b1a8f', '#ff5ec4', '#ffe9a8', '#1bd6ff'], look: 4, jSpeed: 1.3
 };
 { const sp = store.get('params', {});
   // settings saved before the new look keep only what is not about colour
@@ -1238,9 +1255,9 @@ let iterCap = MAX_ITER;
 params.maxIter = Math.max(64, Math.min(iterCap, params.maxIter | 0 || 512));
 
 function ensurePC(){ const need = Math.ceil(-view.L) + 96; if (need > view.PC){ const np = Math.ceil(need / 64) * 64; view.cx = Fixed.align(view.cx, view.PC, np); view.cy = Fixed.align(view.cy, view.PC, np); view.PC = np; } }
-function touchView(){ viewSeq++; lastChange = performance.now(); compDirty = true; urlDirty = true; wake(); }
+function touchView(){ hist.dirty = true; viewSeq++; lastChange = performance.now(); compDirty = true; urlDirty = true; wake(); }
 function addScaled(which, x, L){ if (!x) return; const li = Math.floor(L); const d = Fixed.fromNum(x * Fixed.pow2(L - li), li + view.PC); if (which === 0) view.cx += d; else view.cy += d; }
-function setView(re, im, L){ view.L = Math.min(MAX_L, Math.max(MIN_L, L)); view.PC = Math.max(128, Math.ceil((Math.ceil(-view.L) + 96) / 64) * 64); view.cx = Fixed.parseDec(re, view.PC) ?? 0n; view.cy = Fixed.parseDec(im, view.PC) ?? 0n; ensurePC(); focus = null; jumpSeq++; stats.valid = false; touchView();
+function setView(re, im, L){ stopGlide(); hist.dirty = true; view.L = Math.min(MAX_L, Math.max(MIN_L, L)); view.PC = Math.max(128, Math.ceil((Math.ceil(-view.L) + 96) / 64) * 64); view.cx = Fixed.parseDec(re, view.PC) ?? 0n; view.cy = Fixed.parseDec(im, view.PC) ?? 0n; ensurePC(); focus = null; jumpSeq++; stats.valid = false; touchView();
   if (refTex && !gl.isContextLost()) manageRef(); }   // start the new reference orbit now, not at the next frame
 const snapView = () => ({ cx: view.cx, cy: view.cy, PC: view.PC, L: view.L });
 
@@ -1311,6 +1328,7 @@ function resize(force){
   acc.n = 0; acc.seq = 0; acc.w = W; acc.h = H;
   NX = Math.ceil(W / TILE); NY = Math.ceil(H / TILE);
   if (fadeTex) gl.deleteTexture(fadeTex);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);   // one byte per tile: rows of NX bytes are not 4-byte aligned in general
   fadeTex = storageTex(gl.R8, NX, NY, gl.NEAREST); fadeBuf = new Uint8Array(NX * NY);
   tileArea = new Float64Array(NX * NY);
   for (let ty = 0; ty < NY; ty++) for (let tx = 0; tx < NX; tx++) tileArea[ty * NX + tx] = Math.min(TILE, W - tx * TILE) * Math.min(TILE, H - ty * TILE);
@@ -1478,7 +1496,8 @@ function pollTick(){ pollT = 0; const now = performance.now(); pollRes = pollRes
   wake(); }
 function checkJob(now){ if (!job || job.doneAt || gl.isContextLost()) return; const st = gl.clientWaitSync(job.fence, 0, 0); if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED) job.doneAt = now; }
 // GPU time per frame: ~60% of a frame while you interact; more when idle, where only background refinement runs
-const budgetMs = idle => idle ? Math.min(30, Math.max(8, frameMs * 1.5)) : Math.min(12, Math.max(4, frameMs * 0.6));
+const smoothIdle = () => !!params.cycle && !!pass && pass.kind === 'aa';   // the gradient is flowing over a finished image: frames matter more than speed
+const budgetMs = idle => idle ? (smoothIdle() ? Math.min(14, Math.max(6, frameMs * 0.8)) : Math.min(30, Math.max(8, frameMs * 1.5))) : Math.min(12, Math.max(4, frameMs * 0.6));
 // Job sizes are controlled by feedback, per kind of job: 'units' of work (pixels x expected loop steps)
 // granted per millisecond of budget. A pass takes at least as long as its slowest pixel, so cost is not
 // proportional to size; scaling the grant by (budget / measured time) converges on jobs that fill the
@@ -1845,11 +1864,11 @@ function bakeLut(){
   lutFade.last = lut; lutFade.id = params.palette;
   $('swatch').style.background = ColorEngine.css(lutStops);
   const a = ColorEngine.accent(lutStops), rs = document.documentElement.style;
-  rs.setProperty('--acc', 'rgb(' + a.join(',') + ')'); rs.setProperty('--glow', '0 0 14px rgba(' + a.join(',') + ',.38)');
+  rs.setProperty('--acc', 'rgb(' + a.join(',') + ')'); RUL.acc = 'rgb(' + a.join(',') + ')'; rs.setProperty('--glow', '0 0 14px rgba(' + a.join(',') + ',.38)');
   if (params.inkAuto) $('inC').value = '#' + ColorEngine.ink(lutStops).map(v => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('');
 }
 const lutFade = { last: null, shown: null, id: null, from: null, to: null, t0: 0, mix: null };
-function uploadLut(a){ gl.bindTexture(gl.TEXTURE_2D, lutTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, ColorEngine.W, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, a); lutFade.shown = a; }
+function uploadLut(a){ gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, lutTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, ColorEngine.W, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, a); lutFade.shown = a; }
 function stepLutFade(now){
   const f = lutFade; if (!f.to) return;
   let k = Math.min(1, (now - f.t0) / 450); k = k * k * (3 - 2 * k);
@@ -1872,11 +1891,16 @@ function colorUniforms(p){
 // the glaze map follows the front data layer (full resolution only): rebuilt when that layer changes, so a settled
 // view, the gradient flow and the anti-aliasing passes reuse it
 function ensureGlaze(){
-  const F = layers[front];
+  // while a full-resolution pass is arriving, the map comes from its finished tiles (not from the coarse motion
+  // layer still on screen beneath them), so new detail is glazed as it appears instead of all at once at the end
+  const Bk = layers[1 - front], mask = !!(pass && pass.kind === 'base' && pass.anyDone && Bk.seq === viewSeq && Bk.pseq === paramSeq && Bk.w === W && Bk.h === H);
+  const F = mask ? Bk : layers[front];
   if (!floatData || !glz.t.length || !(params.glaze > 0 || params.depth > 0) || !F || !F.seq || F.w !== W || F.h !== H){ glz.src = null; return; }
-  if (glz.src === F && glz.gen === F.gen && glz.seq === F.seq) return;
+  const mk = mask ? pass.donePx : -1;
+  if (glz.src === F && glz.gen === F.gen && glz.seq === F.seq && glz.mk === mk) return;
   const [A, B] = glz.t; gl.bindVertexArray(vao);
   let p = sh.gzx(); gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, A.fbo); gl.viewport(0, 0, A.w, A.h);
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, fadeTex); gl.uniform1i(p.u.uFd, 4); gl.uniform1i(p.u.uMask, mask ? 1 : 0); gl.uniform1f(p.u.uT, TILE);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.tex); gl.uniform1i(p.u.uSrc, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
   const st = Math.max(1, Math.sqrt((W * H) / (cssW * cssH)) * 0.75);
   p = sh.gzb(); gl.useProgram(p.p); gl.uniform1i(p.u.uSrc, 0); gl.uniform1f(p.u.uStep, st);
@@ -1885,10 +1909,10 @@ function ensureGlaze(){
   p = sh.gzf(); gl.useProgram(p.p); gl.uniform1i(p.u.uSrc, 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, B.fbo); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.drawArrays(gl.TRIANGLES, 0, 3);   // final map in B
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  glz.src = F; glz.gen = F.gen; glz.seq = F.seq;
+  glz.src = F; glz.gen = F.gen; glz.seq = F.seq; glz.mk = mk;
 }
 function glazeUniforms(p){
-  const on = glz.src && glz.src === layers[front] && (params.glaze > 0 || params.depth > 0);
+  const on = glz.src && (glz.src === layers[front] || glz.mk >= 0) && (params.glaze > 0 || params.depth > 0);
   if (on){ layerXform(glz.src, glz.X); if (!glz.X[3]) return glazeUniforms0(p); }
   else return glazeUniforms0(p);
   gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, glz.t[1].tex); gl.uniform1i(p.u.uGz, 7);
@@ -1959,8 +1983,9 @@ function schedule(now, moving){
   // skip tables built for a much wider view (say, the whole set) barely skip anything here: at a high iteration
   // limit a single preview would then run for minutes. Their replacement takes a fraction of a second: wait for it.
   if (ref.job && ref.job.type === 'bla' && !perMode(view, H)){ const R = ref.cur; if (R.bla && lcNeeded(view) < R.bla.lc - 24) return; }
-  // a second background job may be queued behind the one in flight (never during motion)
-  if (job && (jobQ.length >= PIPE - 1 || job.calib || moving || zoomAnim.pending || dragging || !(job.kind === 'base' || job.kind === 'aa'))) return;
+  // a second background job may be queued behind the one in flight (never during motion, nor while the gradient
+  // flows: a frame then never waits behind more than one short job)
+  if (job && (jobQ.length >= PIPE - 1 || smoothIdle() || job.calib || moving || zoomAnim.pending || dragging || !(job.kind === 'base' || job.kind === 'aa'))) return;
   const F = layers[front];
   if (!(F.seq === viewSeq && F.pseq === paramSeq)){
     if (job) return;
@@ -1998,7 +2023,20 @@ const settled = () => baseDone() && accExact() && (acc.n >= aaGoal() || !floatDa
 
 /* ---------- main loop: runs only while there is something to do ---------- */
 let rafId = 0, lastT = 0, frames = 0, fpsT = 0, fps = 0, urlDirty = false, urlT = 0, capture = null, hudT = 0, frameMs = 16.7;
-const zoomAnim = { pending: 0, ax: 0, ay: 0 };
+const zoomAnim = { pending: 0, ax: 0, ay: 0, tau: 85 };
+// momentum: a released drag or pinch keeps gliding and slows like a puck on ice; arrow keys push the same glide
+const glide = { vx: 0, vy: 0, vz: 0, ax: 0, ay: 0, on: false }, GLIDE_TAU = 325;
+const trail = [];   // recent pointer motion: [t, dx, dy, dz]
+function stopGlide(){ glide.on = false; glide.vx = glide.vy = glide.vz = 0; }
+function pushGlide(vx, vy, vz, ax, ay){ if (reduceMotion){ if (vx || vy) pan(vx * GLIDE_TAU, vy * GLIDE_TAU); if (vz) zoomAt(ax, ay, vz * GLIDE_TAU); return; }
+  glide.vx += vx; glide.vy += vy; glide.vz += vz; glide.ax = ax; glide.ay = ay; glide.on = true; wake(); }
+function stepGlide(dt){
+  const k = Math.exp(-dt / GLIDE_TAU), f = GLIDE_TAU * (1 - k);   // exact distance covered this frame
+  if (glide.vx || glide.vy) pan(glide.vx * f, glide.vy * f);
+  if (glide.vz) zoomAt(glide.ax, glide.ay, glide.vz * f);
+  glide.vx *= k; glide.vy *= k; glide.vz *= k;
+  if (Math.hypot(glide.vx, glide.vy) < 0.012 && Math.abs(glide.vz) < 2e-5) stopGlide();
+}
 const pointers = new Map(); let dragging = false;
 function wake(){ if (!rafId) rafId = requestAnimationFrame(frame); }
 function frame(now){
@@ -2006,16 +2044,17 @@ function frame(now){
   if (gl.isContextLost()) return;
   // smooth logarithmic zoom toward the anchor
   if (zoomAnim.pending){
-    let step = reduceMotion ? zoomAnim.pending : zoomAnim.pending * (1 - Math.exp(-dt / 85));
+    let step = reduceMotion ? zoomAnim.pending : zoomAnim.pending * (1 - Math.exp(-dt / zoomAnim.tau));
     if (Math.abs(zoomAnim.pending - step) < 2e-4) step = zoomAnim.pending;
     zoomAnim.pending -= step; zoomAt(zoomAnim.ax, zoomAnim.ay, step);
   }
-  if (journey) stepJourney(dt);
+  if (journey) stepJourney(dt); else if (tour) stepTour(now);
+  if (glide.on) stepGlide(dt);
   if (lutFade.to) stepLutFade(now);
   manageRef();
   if (job && !job.doneAt && !job.slow && job.t0 > visT && now - job.t0 > 700){ job.slow = true; jobShrink = Math.max(1 / 512, jobShrink * 0.25); }
   pollGPU(now);
-  const moving = zoomAnim.pending !== 0 || now - lastChange < 60;
+  const moving = zoomAnim.pending !== 0 || glide.on || now - lastChange < 60;
   maybeSwap(now);
   for (let k = 0; k < PIPE; k++) schedule(now, moving);
   if (updateFades(now)) compDirty = true;
@@ -2027,36 +2066,176 @@ function frame(now){
     cyclePhase = ((cyclePhase + params.cycle * dt * 0.00012) % 1 + 1) % 1; compDirty = true;
     if (baseDone() && accExact() && !(pass && pass.kind === 'aa')) rebuildAcc();
   }
-  if (compDirty){ composite(); compDirty = false; if (capture && settled()){ const cb = capture; capture = null; cb(); } }
+  if (compDirty){ composite(); compDirty = false; if (window.__probe) probeFrame(now); if (capture && settled()){ const cb = capture; capture = null; cb(); } }
   if (now - fpsT > 1000){ fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; }   // frames actually presented
-  if (now - hudT > 150){ hudT = now; updateHud(moving); }
+  if (now - hudT > 150){ hudT = now; updateHud(moving); miniDraw(); drawRuler(); }
+  if (hist.dirty && !moving && !journey && !glide.on && !dragging && now - lastChange > 700){ hist.dirty = false; histRecord(); }
   if (urlDirty && !moving && now - urlT > 500){ urlT = now; urlDirty = false; writeUrl(); }
-  const busy = journey || lutFade.to || zoomAnim.pending || dragging || job || pass || ref.job || tone.base !== tone.target || !settled() || moving || urlDirty || capture;
+  const busy = journey || (tour && !params.cycle && !wallMode) || glide.on || lutFade.to || zoomAnim.pending || dragging || job || pass || ref.job || tone.base !== tone.target || !settled() || moving || urlDirty || capture;
   if (busy) wake();
   else if (params.cycle){ if (!wallMode) wake(); else if (!wallT) wallT = setTimeout(() => { wallT = 0; wake(); }, 30); }   // a wallpaper flows at ~30 fps
   else { fps = 0; updateHud(false); }
+  if (tour && !journey && !rafId){ clearTimeout(tour.tm); tour.tm = setTimeout(wake, 500); }
+}
+
+// test probe: how much each presented frame differs from the one before (a pop shows as a spike)
+let probeBuf = null, probePrev = null;
+function probeFrame(now){
+  const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; if (!probeBuf || probeBuf.length !== w * h * 4){ probeBuf = new Uint8Array(w * h * 4); probePrev = null; }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, probeBuf);
+  if (probePrev){ let d = 0, n = 0, big = 0; for (let i = 0; i < probeBuf.length; i += 4 * 7){ const e = Math.abs(probeBuf[i] - probePrev[i]) + Math.abs(probeBuf[i + 1] - probePrev[i + 1]) + Math.abs(probeBuf[i + 2] - probePrev[i + 2]); d += e; n++; if (e > 60) big++; }
+    if (window.__probeKeep && !window.__pp && (window.__probeWhen ? window.__probeWhen() : d / n > 30 && pass && pass.kind === 'aa')) window.__pp = [probePrev, probeBuf.slice(), w, h];
+    window.__probe.push({ t: now, d: d / n, big: big / n, pass: pass && pass.kind, scale: lastScale + ' it' + params.maxIter + ' b' + tone.base.toFixed(1) + ' aa' + acc.n + ' pd' + (pass && pass.total ? (pass.donePx / pass.total).toFixed(2) : '-') }); }
+  probePrev = probeBuf.slice();
+}
+/* ---------- overview map: the whole set, with where you are ---------- */
+const MINI = { re0: -2.2, im0: -1, span: 3, w: 360, h: 240, base: null, pal: null, t: 0, ctx: null };
+// escape values are computed once, a few rows at a time between frames; a palette change only recolours them
+function miniPaint(){
+  const c = $('miniC'); if (!c || !lutFade.last) return; const x = MINI.ctx || (MINI.ctx = c.getContext('2d')); if (!x) return;
+  const { w, h } = MINI, st = MINI.span / w;
+  if (!MINI.mu){ MINI.mu = new Float32Array(w * h); MINI.row = 0; }
+  if (MINI.row < h){
+    const t0 = performance.now();
+    while (MINI.row < h && performance.now() - t0 < 4){
+      const j = MINI.row++, ci = MINI.im0 + (h - 1 - j + 0.5) * st;
+      for (let i = 0; i < w; i++){ const cr = MINI.re0 + (i + 0.5) * st; let zr = 0, zi = 0, n = 0, r2 = 0;
+        for (; n < 400; n++){ const a = zr * zr, b = zi * zi; r2 = a + b; if (r2 > 256) break; zi = 2 * zr * zi + ci; zr = a - b + cr; }
+        MINI.mu[j * w + i] = n >= 400 ? -1 : Math.log2(n + 2 - Math.log2(Math.log2(r2) / 2)) * 0.6; } }   // palette position before the offset
+    clearTimeout(MINI.t); MINI.t = setTimeout(miniPaint, MINI.row < h ? 16 : 0); return;
+  }
+  const lut = lutFade.last, LW = lut.length / 4, img = MINI.base || x.createImageData(w, h), d = img.data, mu = MINI.mu, off = params.offset;
+  for (let k = 0; k < w * h; k++){ const o = 4 * k, m = mu[k]; d[o + 3] = 255;
+    if (m < 0){ d[o] = d[o + 1] = d[o + 2] = 0; continue; }
+    const t = m + off, q = 4 * Math.min(LW - 1, Math.floor((t - Math.floor(t)) * LW));
+    d[o] = lut[q]; d[o + 1] = lut[q + 1]; d[o + 2] = lut[q + 2]; }
+  MINI.base = img; MINI.pal = params.palette; miniDraw(true);
+}
+function miniDraw(force){
+  if (!MINI.base){ if (lutFade.last) { clearTimeout(MINI.t); MINI.t = setTimeout(miniPaint, 60); } return; }
+  if (MINI.pal !== params.palette){ MINI.pal = params.palette; clearTimeout(MINI.t); MINI.t = setTimeout(miniPaint, 500); }
+  const x = MINI.ctx, { w, h } = MINI, s = w / MINI.span;
+  const cr = Fixed.toNum(view.cx, view.PC), ci = Fixed.toNum(view.cy, view.PC), vh = Math.pow(2, view.L), vw = vh * cssW / cssH;
+  const px = (cr - MINI.re0) * s, py = h - (ci - MINI.im0) * s, rw = vw * s, rh = vh * s;
+  const key = px.toFixed(1) + ',' + py.toFixed(1) + ',' + rw.toFixed(2); if (!force && key === MINI.key) return; MINI.key = key;
+  x.putImageData(MINI.base, 0, 0); x.save();
+  if (rw > 10){ x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 2; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 4; x.strokeRect(px - rw / 2, py - rh / 2, rw, rh); }
+  else {
+    x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 1; x.beginPath(); x.moveTo(0, py); x.lineTo(w, py); x.moveTo(px, 0); x.lineTo(px, h); x.stroke();
+    x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 5; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 7, 0, 7); x.stroke();
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(px, py, 2.2, 0, 7); x.fill();
+  }
+  x.restore();
+  const oct = Math.max(0, L0 - view.L); $('miniD').textContent = oct < 3.4 ? '' : 'depth ' + Math.round(oct * 0.30103) + ' orders';
+}
+// depth ruler: one tick per order of magnitude, a marker where you are
+const RUL = { key: '' };
+function drawRuler(){
+  const c = $('rulerC'); if (!c || !c.clientHeight) return; const dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight;
+  const d = Math.max(0, (L0 - view.L) * 0.30103), top = Math.max(40, Math.ceil((d + 6) / 20) * 20), acc = RUL.acc || '#fff';
+  const key = d.toFixed(2) + top + w + h + acc; if (key === RUL.key) return; RUL.key = key;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)){ c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+  const y = o => 6 + o / top * (h - 12), R0 = w - 4, step = (h - 12) / top;
+  x.lineWidth = 1; x.font = '500 9.5px ui-monospace, "SF Mono", Menlo, monospace'; x.textAlign = 'right'; x.textBaseline = 'middle';
+  x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 3;
+  for (let o = 0; o <= top; o++){
+    const major = o % 10 === 0, mid = o % 5 === 0; if (!major && !mid && step < 2.5) continue;
+    const len = major ? 11 : mid ? 7 : 4, past = o <= d;
+    x.strokeStyle = past ? 'rgba(255,255,255,.62)' : 'rgba(255,255,255,.26)';
+    x.beginPath(); x.moveTo(R0 - len, Math.round(y(o)) + 0.5); x.lineTo(R0, Math.round(y(o)) + 0.5); x.stroke();
+    if (major && o){ x.fillStyle = past ? 'rgba(255,255,255,.78)' : 'rgba(255,255,255,.4)'; x.fillText(String(o), R0 - 15, y(o)); }
+  }
+  x.strokeStyle = acc; x.lineWidth = 2; x.beginPath(); x.moveTo(R0 + 1.5, y(0)); x.lineTo(R0 + 1.5, y(d)); x.stroke();
+  const yy = y(d); x.fillStyle = acc; x.shadowColor = acc; x.shadowBlur = 8;
+  x.beginPath(); x.moveTo(R0 - 13, yy); x.lineTo(R0 - 21, yy - 4.5); x.lineTo(R0 - 21, yy + 4.5); x.closePath(); x.fill();
+  x.fillRect(R0 - 12, yy - 0.75, 14, 1.5);
+}
+function miniGo(e){
+  const r = $('miniC').getBoundingClientRect(), cr = MINI.re0 + (e.clientX - r.left) / r.width * MINI.span, ci = MINI.im0 + (1 - (e.clientY - r.top) / r.height) * MINI.span * MINI.h / MINI.w;
+  const L = Math.max(view.L, -2.5);
+  if (journey) stopJourney();
+  if (params.autoIter && L !== view.L) setIter(Math.min(depthIter(L), 20000), false);
+  setView(cr.toFixed(17), ci.toFixed(17), L);
+}
+
+/* ---------- history: back and forward through the places you stopped at ---------- */
+const hist = { list: [], i: -1, dirty: false };
+function histHere(){ const d = viewDigits(); return { re: Fixed.formatDec(view.cx, view.PC, d), im: Fixed.formatDec(view.cy, view.PC, d), L: view.L, it: params.autoIter ? 0 : params.maxIter }; }
+function histNear(a){   // the same place: within an octave of zoom and half a screen
+  if (Math.abs(a.L - view.L) > 1) return false;
+  const x = Fixed.parseDec(a.re, view.PC), y = Fixed.parseDec(a.im, view.PC); if (x == null || y == null) return false;
+  return Math.hypot(Fixed.toNum(x - view.cx, view.PC), Fixed.toNum(y - view.cy, view.PC)) < 0.5 * Math.pow(2, view.L);
+}
+function histRecord(){
+  const e = histHere(), cur = hist.list[hist.i];
+  if (cur && histNear(cur)) hist.list[hist.i] = e;
+  else { hist.list.splice(hist.i + 1); hist.list.push(e); if (hist.list.length > 80) hist.list.shift(); hist.i = hist.list.length - 1; }
+  histButtons();
+}
+function histButtons(){ const b = $('backB'); if (b) b.disabled = hist.i <= 0; }
+function histGo(dir){
+  const k = hist.i + dir; if (k < 0 || k >= hist.list.length) return false;
+  if (hist.dirty) histRecord();
+  hist.i = Math.max(0, Math.min(hist.list.length - 1, hist.i + dir)); const e = hist.list[hist.i];
+  if (journey) stopJourney();
+  if (e.it) setIter(e.it, true); else { params.autoIter = true; setIter(Math.min(depthIter(e.L), 20000), false); }
+  setView(e.re, e.im, e.L); hist.dirty = false; histButtons(); return true;
 }
 
 /* ---------- journey: one continuous flight from the whole set down to a location ---------- */
 // the centre stays exactly on the target (its full-precision digits are re-applied whenever the view's precision
 // grows); the speed eases off over the last octaves. Any scroll, drag or key takes over.
-let journey = null;
-let J_RATE = 1.3;   // octaves per second
-function startJourney(){
-  let re, im, Lt, it = null;
-  if (view.L > -12){ const p = PRESETS.find(q => /Hidden minibrot/.test(q.name)); re = p.re; im = p.im; Lt = parseHeight(p.h); it = p.it; }
-  else { const dg = Math.ceil(view.PC * 0.30103) + 2; re = Fixed.formatDec(view.cx, view.PC, dg); im = Fixed.formatDec(view.cy, view.PC, dg); Lt = view.L; if (!params.autoIter) it = params.maxIter; }
-  openPanel(false); params.autoIter = true; setIter(depthIter(1.3), false); setView(re, im, 1.3);
-  journey = { re, im, Lt, it, pc: view.PC }; $('jrnB').classList.add('on');
-  if (!wallMode) toast('Journey: ' + Math.round(-Lt * 0.30103) + ' orders of magnitude · scroll or drag to take over', 3200); wake();
+let journey = null, tour = null;
+let J_FORCE = 0;   // tests: a fixed diving speed in octaves per second (else the Journey speed setting)
+const J_TOP = 1.3, TOUR_DWELL = 16000;
+// one flight: rise from wherever you are (fast, easing out), drift across the overview to the target, then dive
+function flyTo(t, quiet){
+  openPanel(false); params.autoIter = true; stopGlide(); zoomAnim.pending = 0;
+  journey = { re: t.re, im: t.im, Lt: t.Lt, it: t.it || null, pc: view.PC, phase: view.L < J_TOP - 0.05 ? 'out' : 'pan', t: 0, from: null };
+  $('jrnB').classList.add('on');
+  if (!quiet && !wallMode) toast('Journey: ' + Math.round((L0 - t.Lt) * 0.30103) + ' orders of magnitude · scroll or drag to take over', 3200);
+  wake();
 }
-function stopJourney(){ journey = null; $('jrnB').classList.remove('on'); }
+function startJourney(){
+  let t;
+  if (view.L > -12){ const p = PRESETS.find(q => /Hidden minibrot/.test(q.name)); t = { re: p.re, im: p.im, Lt: parseHeight(p.h), it: typeof p.it === 'number' ? p.it : null }; }
+  else { const dg = Math.ceil(view.PC * 0.30103) + 2; t = { re: Fixed.formatDec(view.cx, view.PC, dg), im: Fixed.formatDec(view.cy, view.PC, dg), Lt: view.L, it: params.autoIter ? null : params.maxIter };
+    // from deep down, start at the top (rising out of the same place only to dive back in would double the trip)
+    params.autoIter = true; setIter(depthIter(J_TOP), false); setView(t.re, t.im, J_TOP); }
+  flyTo(t);
+}
+function stopJourney(){ journey = null; if (tour){ tour = null; toast('Tour stopped'); } $('jrnB').classList.remove('on'); $('tourB') && $('tourB').classList.remove('on'); }
+function arrive(){ const j = journey; journey = null; $('jrnB').classList.remove('on'); if (typeof j.it === 'number' && j.it > 0) setIter(j.it, true); if (tour) tour.since = performance.now(); }
+const tourStops = () => PRESETS.map((p, i) => i).filter(i => parseHeight(PRESETS[i].h) < -12);
+function startTour(){
+  const L = tourStops(); if (!L.length) return;
+  tour = { list: L, k: Math.floor(Math.random() * L.length), since: 0 }; $('tourB') && $('tourB').classList.add('on');
+  if (!wallMode) toast('Tour: flying between the deep presets · scroll or drag to take over', 3200);
+  tourNext();
+}
+function tourNext(){ const p = PRESETS[tour.list[tour.k++ % tour.list.length]]; tour.since = 0; flyTo({ re: p.re, im: p.im, Lt: parseHeight(p.h), it: typeof p.it === 'number' ? p.it : null }, true); }
+function stepTour(now){ if (tour && !journey && tour.since && settled() && now - tour.since > TOUR_DWELL) tourNext(); }
 function stepJourney(dt){
-  const left = view.L - journey.Lt;
-  if (left <= 1e-3){ const j = journey; stopJourney(); if (j.it) setIter(j.it, true); return; }
-  const v = Math.min(J_RATE, 0.15 + left * 0.45), step = Math.min(left, v * dt / 1000);
+  const j = journey;
+  if (j.phase === 'out'){
+    const depth = J_TOP - view.L, v = 3 + depth * 0.6, step = Math.min(depth, v * dt / 1000);
+    zoomAt(cssW / 2, cssH / 2, step);
+    if (J_TOP - view.L <= 1e-3) j.phase = 'pan';
+    return;
+  }
+  if (j.phase === 'pan'){
+    if (!j.from){ j.from = [Fixed.toNum(view.cx, view.PC), Fixed.toNum(view.cy, view.PC)]; j.to = [+j.re, +j.im]; j.dur = reduceMotion ? 1 : 600 + 900 * Math.min(1, Math.hypot(j.to[0] - j.from[0], j.to[1] - j.from[1]) / 1.2); }
+    j.t += dt; let k = Math.min(1, j.t / j.dur); k = k * k * (3 - 2 * k);
+    view.cx = Fixed.fromNum(j.from[0] + (j.to[0] - j.from[0]) * k, view.PC); view.cy = Fixed.fromNum(j.from[1] + (j.to[1] - j.from[1]) * k, view.PC); touchView();
+    if (k >= 1){ j.phase = 'in'; j.pc = -1; }
+    return;
+  }
+  const left = view.L - j.Lt;
+  if (left <= 1e-3) return arrive();
+  const v = Math.min(J_FORCE || params.jSpeed || 1.3, 0.15 + left * 0.45), step = Math.min(left, v * dt / 1000);
   zoomAt(cssW / 2, cssH / 2, -step);
-  if (view.PC !== journey.pc){ journey.pc = view.PC; view.cx = Fixed.parseDec(journey.re, view.PC) ?? view.cx; view.cy = Fixed.parseDec(journey.im, view.PC) ?? view.cy; }
+  if (view.PC !== j.pc){ j.pc = view.PC; view.cx = Fixed.parseDec(j.re, view.PC) ?? view.cx; view.cy = Fixed.parseDec(j.im, view.PC) ?? view.cy; }
 }
 
 /* ---------- navigation controller ---------- */
@@ -2068,16 +2247,18 @@ function zoomAt(ax, ay, dL){ // keep the complex point under (ax, ay) (CSS px) f
   view.L = nl; ensurePC(); setFocus(ax, ay); touchView();
 }
 function pan(dx, dy){ addScaled(0, -dx / cssH, view.L); addScaled(1, dy / cssH, view.L); touchView(); }
-function animZoom(ax, ay, dL){ zoomAnim.ax = ax; zoomAnim.ay = ay; zoomAnim.pending += dL; wake(); }
+function animZoom(ax, ay, dL, tau){ stopGlide(); zoomAnim.ax = ax; zoomAnim.ay = ay; zoomAnim.pending += dL; zoomAnim.tau = tau || 85; wake(); }
 canvas.addEventListener('wheel', e => {
-  e.preventDefault(); if (journey) stopJourney(); let d = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1);
+  e.preventDefault(); if (journey) stopJourney(); stopGlide(); let d = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1);
   const k = e.ctrlKey ? 0.011 : 0.0022; d = Math.max(-260, Math.min(260, d));
-  animZoom(e.clientX, e.clientY, d * k);
+  const notch = e.deltaMode !== 0 || (Math.abs(e.deltaY) >= 40 && Number.isInteger(e.deltaY) && !e.ctrlKey && e.deltaX === 0);
+  animZoom(e.clientX, e.clientY, d * k, notch ? 170 : 85);
 }, { passive: false });
 let lastTap = 0, tapX = 0, tapY = 0, downX = 0, downY = 0, pinch = null;
 canvas.addEventListener('pointerdown', e => {
   if (journey) stopJourney();
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {} pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  stopGlide(); trail.length = 0;
   if (pointers.size === 1){ dragging = true; downX = e.clientX; downY = e.clientY; canvas.classList.add('drag'); zoomAnim.pending = 0; }
   if (pointers.size === 2){ const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
   wake();
@@ -2085,10 +2266,12 @@ canvas.addEventListener('pointerdown', e => {
 canvas.addEventListener('pointermove', e => {
   const p = pointers.get(e.pointerId); if (!p) return;
   const px = p.x, py = p.y; p.x = e.clientX; p.y = e.clientY;
-  if (pointers.size === 1 && dragging){ pan(p.x - px, p.y - py); setFocus(p.x, p.y); }
+  if (pointers.size === 1 && dragging){ pan(p.x - px, p.y - py); setFocus(p.x, p.y); trail.push([e.timeStamp || performance.now(), p.x - px, p.y - py, 0, p.x, p.y]); }
   else if (pointers.size === 2 && pinch){
     const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    pan(mx - pinch.mx, my - pinch.my); if (d > 4 && pinch.d > 4) zoomAt(mx, my, Math.log2(pinch.d / d));
+    const dz = d > 4 && pinch.d > 4 ? Math.log2(pinch.d / d) : 0;
+    pan(mx - pinch.mx, my - pinch.my); if (dz) zoomAt(mx, my, dz);
+    trail.push([e.timeStamp || performance.now(), mx - pinch.mx, my - pinch.my, dz, mx, my]);
     pinch = { d, mx, my };
   }
 });
@@ -2097,6 +2280,15 @@ function endPointer(e){
   if (pointers.size < 2) pinch = null;
   if (pointers.size === 0){
     dragging = false; canvas.classList.remove('drag');
+    // release velocity from the last ~90 ms of motion; a pause before letting go means no glide
+    const now = e.timeStamp || performance.now(); while (trail.length && now - trail[0][0] > 90) trail.shift();
+    if (trail.length >= 2 && now - trail[trail.length - 1][0] < 45){
+      const span = Math.max(16, now - trail[0][0]); let sx = 0, sy = 0, sz = 0; for (const q of trail){ sx += q[1]; sy += q[2]; sz += q[3]; }
+      const vx = sx / span, vy = sy / span, vz = sz / span, last = trail[trail.length - 1];
+      const fast = Math.hypot(vx, vy) > 0.12, zfast = Math.abs(vz) > 4e-4;
+      if (fast || zfast) pushGlide(fast ? Math.max(-6, Math.min(6, vx)) : 0, fast ? Math.max(-6, Math.min(6, vy)) : 0, zfast ? Math.max(-0.01, Math.min(0.01, vz)) : 0, last[4], last[5]);
+    }
+    trail.length = 0;
     if (e.type === 'pointerup' && e.pointerType === 'touch' && Math.hypot(e.clientX - downX, e.clientY - downY) < 8){
       const t = performance.now(); if (t - lastTap < 320 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 30){ animZoom(e.clientX, e.clientY, -2); lastTap = 0; } else { lastTap = t; tapX = e.clientX; tapY = e.clientY; }
     }
@@ -2109,15 +2301,18 @@ window.addEventListener('keydown', e => {
   if ((e.target.closest && e.target.closest('input,select,textarea')) || e.metaKey || e.ctrlKey || e.altKey) return;
   const cx = cssW / 2, cy = cssH / 2, k = e.key;
   if (k === '+' || k === '=') animZoom(cx, cy, -1); else if (k === '-' || k === '_') animZoom(cx, cy, 1);
-  else if (k === 'ArrowLeft') pan(cssW * 0.12, 0); else if (k === 'ArrowRight') pan(-cssW * 0.12, 0);
-  else if (k === 'ArrowUp') pan(0, cssH * 0.12); else if (k === 'ArrowDown') pan(0, -cssH * 0.12);
+  else if (k.startsWith('Arrow')){ const a = (e.repeat ? 0.05 : 0.14) * Math.min(cssW, cssH * 1.6) / GLIDE_TAU, cap = 1.4 * Math.min(cssW, cssH * 1.6) / 1000;
+    const dx = k === 'ArrowLeft' ? a : k === 'ArrowRight' ? -a : 0, dy = k === 'ArrowUp' ? a : k === 'ArrowDown' ? -a : 0;
+    pushGlide(dx, dy, 0, cx, cy); glide.vx = Math.max(-cap, Math.min(cap, glide.vx)); glide.vy = Math.max(-cap, Math.min(cap, glide.vy)); }
   else if (k === 'r' || k === 'R') goPreset(0); else if (k === 'f' || k === 'F') toggleFs();
   else if (k === 's' || k === 'S') screenshot(); else if (k === 'h' || k === 'H') document.body.classList.toggle('hidden-ui');
   else if (k === 'c' || k === 'C'){ const v = params.cycle ? 0 : 0.3; params.cycle = v; $('cycR').value = v; $('cycV').textContent = v ? '→ ' + v.toFixed(2) : 'off'; saveParams(); compDirty = true; wake(); toast(v ? 'Gradient flow on' : 'Gradient flow off'); }
   else if (k === 'p' || k === 'P'){ const L = PALETTES.filter(p => p.stops), i = L.findIndex(p => p.id === params.palette); setPalette(L[(i + (e.shiftKey ? L.length - 1 : 1)) % L.length].id); toast(PALETTES.find(p => p.id === params.palette).name); }
   else if (k === 'Escape'){ if (!$('keys').hidden) $('keys').hidden = true; else if (wallMode) setWall(false); else openPanel(false); }
   else if (k === 'w' || k === 'W'){ openPanel(false); setWall(!wallMode); }
+  else if (k === 'b' || k === 'B' || k === 'Backspace'){ if (!histGo(e.shiftKey ? 1 : -1)) toast(e.shiftKey ? 'Nothing further forward' : 'Nothing further back'); }
   else if (k === '?'){ $('keys').hidden = !$('keys').hidden; return e.preventDefault(); }
+  else if (k === 't' || k === 'T'){ if (tour) stopJourney(); else startTour(); return e.preventDefault(); }
   else if (k === 'j' || k === 'J'){ if (journey) stopJourney(); else startJourney(); return e.preventDefault(); }
   else return;
   if (journey) stopJourney();
@@ -2193,7 +2388,7 @@ function updateHud(moving){
 // URL-based view sharing: #re=…&im=…&h=…&it=…&pal=…
 function viewDigits(){ return Math.max(12, Math.ceil((-view.L + 28) * 0.30103)); }   // ~2^-17 of a pixel
 function urlFor(wall){ const d = viewDigits(); let u = '#re=' + Fixed.formatDec(view.cx, view.PC, d) + '&im=' + Fixed.formatDec(view.cy, view.PC, d) + '&h=' + heightStr(view.L) + '&it=' + (params.autoIter ? 'auto' : params.maxIter) + '&pal=' + params.palette;
-  if (wall || (wall !== false && wallMode)){ u += '&wall=1' + (params.wallFly ? '&fly=1' : ''); for (const [k, key] of Object.entries(WALL_KEYS)) if (key !== 'palette') u += '&' + k + '=' + +(+params[key]).toFixed(3); }
+  if (wall || (wall !== false && wallMode)){ u += '&wall=1' + (params.wallFly ? '&fly=1' : '') + (params.wallTour ? '&tour=1' : ''); for (const [k, key] of Object.entries(WALL_KEYS)) if (key !== 'palette') u += '&' + k + '=' + +(+params[key]).toFixed(3); }
   return u; }
 function wallLink(){ return location.href.split('#')[0] + urlFor(true); }
 function setWall(on){ wallMode = on; document.body.classList.toggle('wall', on); if (!on) saveParams(); writeUrl(); compDirty = true; wake(); }
@@ -2237,6 +2432,12 @@ function bindUI(){
   $('autoT').onclick = () => { params.autoIter = !params.autoIter; setIter(params.maxIter, false); if (params.autoIter){ paramSeq++; wake(); } };
   $('zIn').onclick = () => animZoom(cssW / 2, cssH / 2, -1); $('zOut').onclick = () => animZoom(cssW / 2, cssH / 2, 1);
   $('keys').onclick = () => { $('keys').hidden = true; };
+  $('backB').onclick = () => histGo(-1);
+  $('tourB').onclick = () => { if (tour) stopJourney(); else startTour(); };
+  { const m = $('mini'); let down = false, raf = 0, last = null;
+    m.addEventListener('pointerdown', e => { down = true; try { m.setPointerCapture(e.pointerId); } catch (err) {} miniGo(e); e.preventDefault(); });
+    m.addEventListener('pointermove', e => { if (!down) return; last = e; if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (last) miniGo(last); }); });
+    const up = () => { down = false; }; m.addEventListener('pointerup', up); m.addEventListener('pointercancel', up); }
   $('resetB').onclick = () => goPreset(0); $('jrnB').onclick = () => journey ? stopJourney() : startJourney(); $('randB').onclick = randomLocation; $('shotB').onclick = screenshot; $('fsB').onclick = toggleFs;
   $('setBtn').onclick = () => openPanel(!$('panel').classList.contains('open')); $('closeP').onclick = () => openPanel(false);
   if (!floatData){ $('qualS').value = '1'; $('qualS').disabled = true; } else $('qualS').value = String(params.aa);
@@ -2244,6 +2445,7 @@ function bindUI(){
   const rng = (id, out, key, fmt, recompute) => { const r = $(id); r.value = params[key]; const show = () => { $(out).textContent = fmt(+r.value); }; show();
     r.oninput = () => { params[key] = +r.value; show(); if (recompute){ paramSeq++; dataSeq++; compDirty = true; saveParams(); wake(); } else colorChanged(); }; };
   rng('deR', 'deV', 'deStr', v => v.toFixed(2)); rng('ltR', 'ltV', 'light', v => v.toFixed(2)); rng('laR', 'laV', 'lightAng', v => v + '°');
+  rng('jsR', 'jsV', 'jSpeed', v => (v * 0.30103).toFixed(2) + ' orders/s');
   rng('denR', 'denV', 'density', v => Math.pow(2, v).toFixed(2) + '×'); rng('offR', 'offV', 'offset', v => v.toFixed(2));
   rng('cycR', 'cycV', 'cycle', v => v ? (v > 0 ? '→ ' : '← ') + Math.abs(v).toFixed(2) : 'off');
   const sup = n => String(n).split('').map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('');
@@ -2271,6 +2473,8 @@ function bindUI(){
   $('wallOpenB').onclick = () => window.open(wallLink(), '_blank', 'noopener');
   { const t = $('wallFlyT'), show = () => { t.setAttribute('aria-pressed', String(!!params.wallFly)); t.textContent = params.wallFly ? 'On' : 'Off'; }; show();
     t.onclick = () => { params.wallFly = !params.wallFly; show(); saveParams(); }; }
+  { const t = $('wallTourT'), show = () => { t.setAttribute('aria-pressed', String(!!params.wallTour)); t.textContent = params.wallTour ? 'On' : 'Off'; }; show();
+    t.onclick = () => { params.wallTour = !params.wallTour; show(); saveParams(); }; }
   $('wallCopyB').onclick = () => { const u = wallLink(); (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Wallpaper link copied'), () => { prompt('Wallpaper link:', u); }); };
   renderFavs(); setPalette(params.palette); setIter(params.maxIter, false);
 }
@@ -2300,20 +2504,21 @@ canvas.addEventListener('webglcontextrestored', () => {
 try {
   initGL(); bindUI(); if (wallMode) document.body.classList.add('wall');
   if (!readUrl()) goPreset(0);
-  if (new URLSearchParams(location.hash.slice(1)).get('fly') === '1') startJourney();   // a wallpaper that flies in when it opens
+  { const q = new URLSearchParams(location.hash.slice(1)); if (q.get('tour') === '1') startTour(); else if (q.get('fly') === '1') startJourney(); }   // a wallpaper that flies in when it opens
   wake();
 } catch (e) { console.error(e); if ($('fallback').hidden) fail('INFINITE could not start: ' + e.message); }
 
 // test and debugging hooks
 window.INFINITE = {
   view, params, PRESETS, PALETTES, Fixed, goPreset, setPalette, colorChanged, setView: (re, im, h) => setView(re, im, parseHeight(String(h))), setIter,
-  journey: () => journey, startJourney: () => startJourney(), lutFade: () => ({ id: lutFade.id, fading: !!lutFade.to, t0: lutFade.t0 }),
+  journey: () => journey, startJourney: () => startJourney(), startTour: () => startTour(), tour: () => tour && { k: tour.k, since: tour.since }, flyTo: t => flyTo(t), miniPaint: () => miniPaint(), lutFade: () => ({ id: lutFade.id, fading: !!lutFade.to, t0: lutFade.t0 }),
   dbg: () => ({ sinceFrame: performance.now() - lastT, signaled: job ? gl.getSyncParameter(job.fence, gl.SYNC_STATUS) === gl.SIGNALED : null, job: job && { kind: job.kind, done: !!job.doneAt, age: performance.now() - job.t0, calib: job.calib }, q: jobQ.length, raf: rafId, fseq: layers[front].seq, fp: layers[front].pseq, vs: viewSeq, ps: paramSeq, ru: refUsable(view), pass: pass && pass.kind }),
   state: () => ({ viewSeq, paramSeq, floatData, timer: !!timerExt, W, H,
     ref: ref.cur && { mode: ref.cur.mode, P: ref.cur.P, len: ref.cur.len, escaped: ref.cur.escaped, ms: ref.cur.ms, bla: ref.cur.bla && { levels: ref.cur.bla.levels, total: ref.cur.bla.total, lc: ref.cur.bla.lc, ms: ref.cur.bla.ms }, blaActive: blaOk(view) },
     refBusy: !!ref.job, complete: baseDone(), settled: settled(), aa: acc.n, maxIter: params.maxIter, fps, rate: grant.preview, scale: lastScale, gpuMs: lastGpuMs, exact: lastGpuExact, meanWork: stats.mean, frameMs, pass: pass && { kind: pass.kind, done: pass.donePx / pass.total } }),
   // read the full-resolution data layer (float targets only) for numerical validation
-  frontLayer: () => layers[front], aaCfg(o){ if ('splat' in o) aaSplat = !!o.splat; if ('r' in o) AA_R = o.r; if ('f' in o) AA_F = o.f; if ('gz' in o) GZ_LO = o.gz; if ('skip' in o) SKIP_T = o.skip; if ('int' in o) INT_FORCE = o.int; if ('jr' in o) J_RATE = o.jr; }, aaRestart(){ dropJob(); pass = null; acc.n = 0; wake(); },
+  frontLayer: () => layers[front], aaCfg(o){ if ('splat' in o) aaSplat = !!o.splat; if ('r' in o) AA_R = o.r; if ('f' in o) AA_F = o.f; if ('gz' in o) GZ_LO = o.gz; if ('skip' in o) SKIP_T = o.skip; if ('int' in o) INT_FORCE = o.int; if ('jr' in o) J_FORCE = o.jr; }, aaRestart(){ dropJob(); pass = null; acc.n = 0; wake(); },
+  readBack(x, y, w, h){ const l = layers[1 - front]; const b = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo); gl.readPixels(x, y, w, h, gl.RGBA, gl.FLOAT, b); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { b, w: l.w, h: l.h, seq: l.seq === viewSeq, F: layers[front].w + 'x' + layers[front].h }; },
   readFull(x, y, w, h){ const l = layers[front]; const b = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, l.fbo); gl.readPixels(x, y, w, h, gl.RGBA, gl.FLOAT, b); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return b; },
   pixelToC(x, y){ const l = layers[front]; const g = pixelGeom(l.view, l.h); const v = l.view; const ox = (x + 0.5 - l.w / 2) * g.step, oy = (y + 0.5 - l.h / 2) * g.step; return { P: v.PC, cx: v.cx + Fixed.fromNum(ox, v.PC + g.e0), cy: v.cy + Fixed.fromNum(oy, v.PC + g.e0) }; },
   snapshot(){ composite(); return canvas.toDataURL('image/png'); },
